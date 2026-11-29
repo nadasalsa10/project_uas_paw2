@@ -6,16 +6,17 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:3000",
-      "type": "string"
-    },
-    {
-      "key": "token",
-      "value": "",
-      "type": "string"
-    }
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "ruteId", "value": "", "type": "string" },
+    { "key": "ruteAktifId", "value": "", "type": "string" },
+    { "key": "kendaraanId", "value": "", "type": "string" },
+    { "key": "kendaraanAktifId", "value": "", "type": "string" },
+    { "key": "sopirAktifId", "value": "", "type": "string" },
+    { "key": "jadwalBaruId", "value": "", "type": "string" },
+    { "key": "jadwalCadanganId", "value": "", "type": "string" },
+    { "key": "pemesananId", "value": "", "type": "string" },
+    { "key": "kodeTiket", "value": "", "type": "string" }
   ],
   "item": [
     {
@@ -23,6 +24,17 @@
       "item": [
         {
           "name": "Cek Root Server",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": { "raw": "{{baseUrl}}/", "host": ["{{baseUrl}}"], "path": [""] }
@@ -30,6 +42,17 @@
         },
         {
           "name": "Cek Status REST API",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": { "raw": "{{baseUrl}}/api", "host": ["{{baseUrl}}"], "path": ["api"] }
@@ -42,36 +65,69 @@
       "item": [
         {
           "name": "Register Penumpang (Customer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Register Penumpang berhasil (201)', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama\": \"Budi Santoso\",\n  \"email\": \"budi@example.com\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"penumpang\",\n  \"telepon\": \"081234567890\"\n}"
+              "raw": "{\n  \"nama\": \"Budi Santoso\",\n  \"email\": \"budi_{{$timestamp}}_{{$randomInt}}@example.com\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"penumpang\",\n  \"telepon\": \"081234567890\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
           }
         },
         {
           "name": "Register Sopir (Driver)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Register Sopir berhasil (201)', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama\": \"Pak Joko\",\n  \"email\": \"joko.sopir@example.com\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"sopir\",\n  \"telepon\": \"081299998888\",\n  \"nomorSim\": \"SIM-B1-778899\"\n}"
+              "raw": "{\n  \"nama\": \"Pak Joko\",\n  \"email\": \"joko_{{$timestamp}}_{{$randomInt}}@example.com\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"sopir\",\n  \"telepon\": \"081299998888\",\n  \"nomorSim\": \"SIM-B1-778899\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
           }
         },
         {
           "name": "Register Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Register Admin berhasil (201)', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama\": \"Admin SIPP\",\n  \"email\": \"admin.baru@sipp.id\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"admin\",\n  \"telepon\": \"081234567800\",\n  \"kodeAdmin\": \"admin123\"\n}"
+              "raw": "{\n  \"nama\": \"Admin Baru\",\n  \"email\": \"admin_{{$timestamp}}_{{$randomInt}}@sipp.id\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"admin\",\n  \"telepon\": \"081234567800\",\n  \"kodeAdmin\": \"admin123\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
           }
@@ -83,10 +139,9 @@
               "listen": "test",
               "script": {
                 "exec": [
+                  "pm.test('Login berhasil (200)', function () { pm.response.to.have.status(200); });",
                   "const res = pm.response.json();",
-                  "if (res.token) {",
-                  "    pm.collectionVariables.set('token', res.token);",
-                  "}"
+                  "if (res.token) { pm.collectionVariables.set('token', res.token); }"
                 ],
                 "type": "text/javascript"
               }
@@ -104,6 +159,17 @@
         },
         {
           "name": "Profil Saya (Cek Token JWT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Profil berhasil diakses dengan JWT (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
@@ -112,6 +178,17 @@
         },
         {
           "name": "Update Profil Saya",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Update profil berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "PUT",
             "header": [
@@ -120,13 +197,26 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama\": \"Budi Santoso Updated\",\n  \"telepon\": \"081234567899\"\n}"
+              "raw": "{\n  \"nama\": \"Admin SIPP\",\n  \"telepon\": \"081234567800\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/auth/profil", "host": ["{{baseUrl}}"], "path": ["api", "auth", "profil"] }
           }
         },
         {
           "name": "Daftar Pengguna / Sopir (Khusus Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil daftar sopir berhasil (200)', function () { pm.response.to.have.status(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) { pm.collectionVariables.set('sopirAktifId', res.data[0]._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
@@ -145,6 +235,19 @@
       "item": [
         {
           "name": "Ambil Semua Rute",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil semua rute berhasil (200)', function () { pm.response.to.have.status(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) { pm.collectionVariables.set('ruteAktifId', res.data[0]._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": { "raw": "{{baseUrl}}/api/rute", "host": ["{{baseUrl}}"], "path": ["api", "rute"] }
@@ -152,6 +255,19 @@
         },
         {
           "name": "Tambah Rute Baru (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Tambah rute berhasil (201)', function () { pm.response.to.have.status(201); });",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data._id) { pm.collectionVariables.set('ruteId', res.data._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -160,20 +276,42 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"asal\": \"Palembang\",\n  \"tujuan\": \"Jambi\",\n  \"jarakKm\": 275,\n  \"durasiMenit\": 360,\n  \"hargaDasar\": 200000,\n  \"aktif\": true\n}"
+              "raw": "{\n  \"asal\": \"Palembang\",\n  \"tujuan\": \"Prabumulih\",\n  \"jarakKm\": 95,\n  \"durasiMenit\": 120,\n  \"hargaDasar\": 85000,\n  \"aktif\": true\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/rute", "host": ["{{baseUrl}}"], "path": ["api", "rute"] }
           }
         },
         {
           "name": "Detail Rute",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil detail rute berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/rute/:id", "host": ["{{baseUrl}}"], "path": ["api", "rute", ":id"], "variable": [{ "key": "id", "value": "ID_RUTE" }] }
+            "url": { "raw": "{{baseUrl}}/api/rute/{{ruteId}}", "host": ["{{baseUrl}}"], "path": ["api", "rute", "{{ruteId}}"] }
           }
         },
         {
           "name": "Ubah Rute (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ubah rute berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "PUT",
             "header": [
@@ -182,17 +320,28 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hargaDasar\": 210000\n}"
+              "raw": "{\n  \"hargaDasar\": 90000\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/rute/:id", "host": ["{{baseUrl}}"], "path": ["api", "rute", ":id"], "variable": [{ "key": "id", "value": "ID_RUTE" }] }
+            "url": { "raw": "{{baseUrl}}/api/rute/{{ruteId}}", "host": ["{{baseUrl}}"], "path": ["api", "rute", "{{ruteId}}"] }
           }
         },
         {
           "name": "Hapus Rute (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Hapus rute berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{baseUrl}}/api/rute/:id", "host": ["{{baseUrl}}"], "path": ["api", "rute", ":id"], "variable": [{ "key": "id", "value": "ID_RUTE" }] }
+            "url": { "raw": "{{baseUrl}}/api/rute/{{ruteId}}", "host": ["{{baseUrl}}"], "path": ["api", "rute", "{{ruteId}}"] }
           }
         }
       ]
@@ -202,6 +351,19 @@
       "item": [
         {
           "name": "Ambil Semua Kendaraan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil semua kendaraan berhasil (200)', function () { pm.response.to.have.status(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) { pm.collectionVariables.set('kendaraanAktifId', res.data[0]._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": { "raw": "{{baseUrl}}/api/kendaraan", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan"] }
@@ -209,6 +371,19 @@
         },
         {
           "name": "Tambah Kendaraan Baru (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Tambah kendaraan berhasil (201)', function () { pm.response.to.have.status(201); });",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data._id) { pm.collectionVariables.set('kendaraanId', res.data._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -217,20 +392,42 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama\": \"Toyota Hiace Executive\",\n  \"tipe\": \"Executive Van\",\n  \"platNomor\": \"BG 1234 XX\",\n  \"kapasitas\": 12,\n  \"fasilitas\": [\"AC\", \"Reclining Seats\", \"USB Charger\", \"Air Mineral\"],\n  \"status\": \"AKTIF\"\n}"
+              "raw": "{\n  \"nama\": \"Toyota Hiace Test\",\n  \"tipe\": \"Executive Van\",\n  \"platNomor\": \"BG {{$randomInt}} TS\",\n  \"kapasitas\": 12,\n  \"fasilitas\": [\"AC\", \"Reclining Seats\", \"USB Charger\"],\n  \"status\": \"AKTIF\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/kendaraan", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan"] }
           }
         },
         {
           "name": "Detail Kendaraan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil detail kendaraan berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/kendaraan/:id", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan", ":id"], "variable": [{ "key": "id", "value": "ID_KENDARAAN" }] }
+            "url": { "raw": "{{baseUrl}}/api/kendaraan/{{kendaraanId}}", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan", "{{kendaraanId}}"] }
           }
         },
         {
           "name": "Ubah Kendaraan (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ubah kendaraan berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "PUT",
             "header": [
@@ -241,15 +438,26 @@
               "mode": "raw",
               "raw": "{\n  \"status\": \"PERAWATAN\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/kendaraan/:id", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan", ":id"], "variable": [{ "key": "id", "value": "ID_KENDARAAN" }] }
+            "url": { "raw": "{{baseUrl}}/api/kendaraan/{{kendaraanId}}", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan", "{{kendaraanId}}"] }
           }
         },
         {
           "name": "Hapus Kendaraan (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Hapus kendaraan berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{baseUrl}}/api/kendaraan/:id", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan", ":id"], "variable": [{ "key": "id", "value": "ID_KENDARAAN" }] }
+            "url": { "raw": "{{baseUrl}}/api/kendaraan/{{kendaraanId}}", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan", "{{kendaraanId}}"] }
           }
         }
       ]
@@ -259,6 +467,19 @@
       "item": [
         {
           "name": "Ambil Semua Jadwal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil semua jadwal berhasil (200)', function () { pm.response.to.have.status(200); });",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) { pm.collectionVariables.set('jadwalCadanganId', res.data[res.data.length - 1]._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": { "raw": "{{baseUrl}}/api/jadwal", "host": ["{{baseUrl}}"], "path": ["api", "jadwal"] }
@@ -266,6 +487,17 @@
         },
         {
           "name": "Cari Jadwal (Asal & Tujuan)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Cari jadwal berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
@@ -280,14 +512,20 @@
           }
         },
         {
-          "name": "Detail Jadwal & Cek Sisa Kursi",
-          "request": {
-            "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/jadwal/:id", "host": ["{{baseUrl}}"], "path": ["api", "jadwal", ":id"], "variable": [{ "key": "id", "value": "ID_JADWAL" }] }
-          }
-        },
-        {
           "name": "Tambah Jadwal Baru (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Tambah jadwal berhasil (201)', function () { pm.response.to.have.status(201); });",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data._id) { pm.collectionVariables.set('jadwalBaruId', res.data._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -296,13 +534,42 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"rute\": \"ID_RUTE_OBJECT_ID\",\n  \"kendaraan\": \"ID_KENDARAAN_OBJECT_ID\",\n  \"sopir\": \"ID_SOPIR_OBJECT_ID\",\n  \"waktuBerangkat\": \"2026-12-01T08:00:00.000Z\",\n  \"harga\": 200000,\n  \"status\": \"MENUNGGU\"\n}"
+              "raw": "{\n  \"rute\": \"{{ruteAktifId}}\",\n  \"kendaraan\": \"{{kendaraanAktifId}}\",\n  \"sopir\": \"{{sopirAktifId}}\",\n  \"waktuBerangkat\": \"2026-12-05T08:00:00.000Z\",\n  \"harga\": 200000,\n  \"status\": \"MENUNGGU\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/jadwal", "host": ["{{baseUrl}}"], "path": ["api", "jadwal"] }
           }
         },
         {
+          "name": "Detail Jadwal & Cek Sisa Kursi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil detail jadwal berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/jadwal/{{jadwalBaruId}}", "host": ["{{baseUrl}}"], "path": ["api", "jadwal", "{{jadwalBaruId}}"] }
+          }
+        },
+        {
           "name": "Update Status Perjalanan (Sopir / Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Update status perjalanan berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "PATCH",
             "header": [
@@ -313,15 +580,26 @@
               "mode": "raw",
               "raw": "{\n  \"status\": \"BOARDING\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/jadwal/:id/status", "host": ["{{baseUrl}}"], "path": ["api", "jadwal", ":id", "status"], "variable": [{ "key": "id", "value": "ID_JADWAL" }] }
+            "url": { "raw": "{{baseUrl}}/api/jadwal/{{jadwalBaruId}}/status", "host": ["{{baseUrl}}"], "path": ["api", "jadwal", "{{jadwalBaruId}}", "status"] }
           }
         },
         {
           "name": "Hapus Jadwal (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Hapus jadwal berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{baseUrl}}/api/jadwal/:id", "host": ["{{baseUrl}}"], "path": ["api", "jadwal", ":id"], "variable": [{ "key": "id", "value": "ID_JADWAL" }] }
+            "url": { "raw": "{{baseUrl}}/api/jadwal/{{jadwalCadanganId}}", "host": ["{{baseUrl}}"], "path": ["api", "jadwal", "{{jadwalCadanganId}}"] }
           }
         }
       ]
@@ -331,6 +609,22 @@
       "item": [
         {
           "name": "Buat Pemesanan Tiket Baru (Customer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Buat pemesanan berhasil (201)', function () { pm.response.to.have.status(201); });",
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  pm.collectionVariables.set('pemesananId', res.data._id);",
+                  "  pm.collectionVariables.set('kodeTiket', res.data.kodePemesanan);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -339,13 +633,24 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"jadwalId\": \"ID_JADWAL_OBJECT_ID\",\n  \"tipePerjalanan\": \"SEKALI_JALAN\",\n  \"metodePembayaran\": \"QRIS\",\n  \"penumpang\": [\n    {\n      \"nama\": \"Budi Santoso\",\n      \"telepon\": \"081234567890\",\n      \"nomorKursi\": \"1A\"\n    }\n  ]\n}"
+              "raw": "{\n  \"jadwalId\": \"{{jadwalBaruId}}\",\n  \"tipePerjalanan\": \"SEKALI_JALAN\",\n  \"metodePembayaran\": \"QRIS\",\n  \"penumpang\": [\n    {\n      \"nama\": \"Budi Santoso\",\n      \"telepon\": \"081234567890\",\n      \"nomorKursi\": \"1A\"\n    }\n  ]\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/pemesanan", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan"] }
           }
         },
         {
           "name": "Riwayat Pesanan Saya",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil riwayat pesanan berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
@@ -354,14 +659,36 @@
         },
         {
           "name": "Detail Pemesanan / E-Tiket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil detail e-tiket berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{baseUrl}}/api/pemesanan/:id", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", ":id"], "variable": [{ "key": "id", "value": "ID_PEMESANAN" }] }
+            "url": { "raw": "{{baseUrl}}/api/pemesanan/{{pemesananId}}", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", "{{pemesananId}}"] }
           }
         },
         {
           "name": "Bayar Pemesanan (Konfirmasi Bayar)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Konfirmasi pembayaran berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "PATCH",
             "header": [
@@ -372,19 +699,22 @@
               "mode": "raw",
               "raw": "{\n  \"metode\": \"QRIS\"\n}"
             },
-            "url": { "raw": "{{baseUrl}}/api/pemesanan/:id/bayar", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", ":id", "bayar"], "variable": [{ "key": "id", "value": "ID_PEMESANAN" }] }
-          }
-        },
-        {
-          "name": "Batalkan Pemesanan",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{baseUrl}}/api/pemesanan/:id/batal", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", ":id", "batal"], "variable": [{ "key": "id", "value": "ID_PEMESANAN" }] }
+            "url": { "raw": "{{baseUrl}}/api/pemesanan/{{pemesananId}}/bayar", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", "{{pemesananId}}", "bayar"] }
           }
         },
         {
           "name": "Validasi Tiket / Check-In QR (Sopir / Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Validasi check-in QR berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -393,13 +723,43 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"kodePemesanan\": \"TKT-20261129-XXXX\"\n}"
+              "raw": "{\n  \"kodePemesanan\": \"{{kodeTiket}}\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/pemesanan/validasi", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", "validasi"] }
           }
         },
         {
+          "name": "Batalkan Pemesanan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Batalkan pemesanan berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/api/pemesanan/{{pemesananId}}/batal", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", "{{pemesananId}}", "batal"] }
+          }
+        },
+        {
           "name": "Gabung Waiting List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Gabung waiting list berhasil (201)', function () { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -408,13 +768,24 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"jadwalId\": \"ID_JADWAL_OBJECT_ID\",\n  \"jumlahPenumpang\": 1,\n  \"catatan\": \"Mohon info jika ada kursi batal\"\n}"
+              "raw": "{\n  \"jadwalId\": \"{{jadwalBaruId}}\",\n  \"jumlahPenumpang\": 1,\n  \"catatan\": \"Mohon info jika ada kursi batal\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/pemesanan/waiting-list", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", "waiting-list"] }
           }
         },
         {
           "name": "Lihat Waiting List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil daftar tunggu berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
@@ -423,6 +794,17 @@
         },
         {
           "name": "Lihat Semua Pemesanan (Khusus Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ambil semua pemesanan berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
