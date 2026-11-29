@@ -1,0 +1,340 @@
+{
+  "info": {
+    "_postman_id": "sipp-travel-api-2026",
+    "name": "SIPP Backend API (Kelompok 5)",
+    "description": "Koleksi request Postman lengkap untuk pengujian RESTful API SIPP (Sistem Informasi Pemesanan Pulang Pergi).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Autentikasi (Auth)",
+      "item": [
+        {
+          "name": "Register Penumpang (Customer)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Budi Santoso\",\n  \"email\": \"budi@example.com\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"penumpang\",\n  \"telepon\": \"081234567890\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
+          }
+        },
+        {
+          "name": "Register Sopir (Driver)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Pak Joko\",\n  \"email\": \"joko.sopir@example.com\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"sopir\",\n  \"telepon\": \"081299998888\",\n  \"nomorSim\": \"SIM-B1-778899\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
+          }
+        },
+        {
+          "name": "Login Pengguna",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"budi@example.com\",\n  \"kataSandi\": \"password123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Profil Saya (Cek Token JWT)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/auth/profil", "host": ["{{baseUrl}}"], "path": ["api", "auth", "profil"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Rute Perjalanan",
+      "item": [
+        {
+          "name": "Ambil Semua Rute",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/rute", "host": ["{{baseUrl}}"], "path": ["api", "rute"] }
+          }
+        },
+        {
+          "name": "Tambah Rute Baru (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asal\": \"Palembang\",\n  \"tujuan\": \"Jambi\",\n  \"durasiMenit\": 360,\n  \"hargaDasar\": 200000,\n  \"aktif\": true\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/rute", "host": ["{{baseUrl}}"], "path": ["api", "rute"] }
+          }
+        },
+        {
+          "name": "Detail Rute",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/rute/:id", "host": ["{{baseUrl}}"], "path": ["api", "rute", ":id"], "variable": [{ "key": "id", "value": "ID_RUTE" }] }
+          }
+        },
+        {
+          "name": "Ubah Rute (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hargaDasar\": 210000\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/rute/:id", "host": ["{{baseUrl}}"], "path": ["api", "rute", ":id"], "variable": [{ "key": "id", "value": "ID_RUTE" }] }
+          }
+        },
+        {
+          "name": "Hapus Rute (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/rute/:id", "host": ["{{baseUrl}}"], "path": ["api", "rute", ":id"], "variable": [{ "key": "id", "value": "ID_RUTE" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Armada Kendaraan",
+      "item": [
+        {
+          "name": "Ambil Semua Kendaraan",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/kendaraan", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan"] }
+          }
+        },
+        {
+          "name": "Tambah Kendaraan Baru (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Toyota Hiace Executive\",\n  \"platNomor\": \"BG 1234 XX\",\n  \"kapasitas\": 12,\n  \"fasilitas\": [\"AC\", \"Reclining Seats\", \"USB Charger\", \"Air Mineral\"],\n  \"status\": \"AKTIF\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/kendaraan", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan"] }
+          }
+        },
+        {
+          "name": "Detail Kendaraan",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/kendaraan/:id", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan", ":id"], "variable": [{ "key": "id", "value": "ID_KENDARAAN" }] }
+          }
+        },
+        {
+          "name": "Ubah Kendaraan (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PERAWATAN\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/kendaraan/:id", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan", ":id"], "variable": [{ "key": "id", "value": "ID_KENDARAAN" }] }
+          }
+        },
+        {
+          "name": "Hapus Kendaraan (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/kendaraan/:id", "host": ["{{baseUrl}}"], "path": ["api", "kendaraan", ":id"], "variable": [{ "key": "id", "value": "ID_KENDARAAN" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Jadwal Keberangkatan",
+      "item": [
+        {
+          "name": "Ambil Semua Jadwal",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/jadwal", "host": ["{{baseUrl}}"], "path": ["api", "jadwal"] }
+          }
+        },
+        {
+          "name": "Detail Jadwal & Cek Sisa Kursi",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/jadwal/:id", "host": ["{{baseUrl}}"], "path": ["api", "jadwal", ":id"], "variable": [{ "key": "id", "value": "ID_JADWAL" }] }
+          }
+        },
+        {
+          "name": "Tambah Jadwal Baru (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rute\": \"ID_RUTE_OBJECT_ID\",\n  \"kendaraan\": \"ID_KENDARAAN_OBJECT_ID\",\n  \"sopir\": \"ID_SOPIR_OBJECT_ID\",\n  \"waktuBerangkat\": \"2026-12-01T08:00:00.000Z\",\n  \"harga\": 200000,\n  \"status\": \"MENUNGGU\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/jadwal", "host": ["{{baseUrl}}"], "path": ["api", "jadwal"] }
+          }
+        },
+        {
+          "name": "Update Status Perjalanan (Sopir / Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"BOARDING\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/jadwal/:id/status", "host": ["{{baseUrl}}"], "path": ["api", "jadwal", ":id", "status"], "variable": [{ "key": "id", "value": "ID_JADWAL" }] }
+          }
+        },
+        {
+          "name": "Hapus Jadwal (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/jadwal/:id", "host": ["{{baseUrl}}"], "path": ["api", "jadwal", ":id"], "variable": [{ "key": "id", "value": "ID_JADWAL" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Transaksi Pemesanan Tiket",
+      "item": [
+        {
+          "name": "Buat Pemesanan Tiket Baru (Customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jadwalId\": \"ID_JADWAL_OBJECT_ID\",\n  \"metodePembayaran\": \"QRIS\",\n  \"penumpang\": [\n    {\n      \"nama\": \"Budi Santoso\",\n      \"telepon\": \"081234567890\",\n      \"nomorKursi\": \"1A\"\n    },\n    {\n      \"nama\": \"Siti Rahma\",\n      \"telepon\": \"081234567891\",\n      \"nomorKursi\": \"1B\"\n    }\n  ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/pemesanan", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan"] }
+          }
+        },
+        {
+          "name": "Riwayat Pesanan Saya",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/pemesanan/saya", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", "saya"] }
+          }
+        },
+        {
+          "name": "Detail Pemesanan / E-Tiket",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/pemesanan/:id", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", ":id"], "variable": [{ "key": "id", "value": "ID_PEMESANAN" }] }
+          }
+        },
+        {
+          "name": "Bayar Pemesanan (Konfirmasi Bayar)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metode\": \"QRIS\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/pemesanan/:id/bayar", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", ":id", "bayar"], "variable": [{ "key": "id", "value": "ID_PEMESANAN" }] }
+          }
+        },
+        {
+          "name": "Batalkan Pemesanan",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/pemesanan/:id/batal", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", ":id", "batal"], "variable": [{ "key": "id", "value": "ID_PEMESANAN" }] }
+          }
+        },
+        {
+          "name": "Validasi Tiket / Scan QR (Sopir / Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kodePemesanan\": \"TKT-20261129-XXXX\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/pemesanan/validasi", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan", "validasi"] }
+          }
+        },
+        {
+          "name": "Lihat Semua Pemesanan (Khusus Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/pemesanan", "host": ["{{baseUrl}}"], "path": ["api", "pemesanan"] }
+          }
+        }
+      ]
+    }
+  ]
+}
