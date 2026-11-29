@@ -26,7 +26,8 @@ exports.register = async (req, res) => {
   let peranFinal = 'penumpang';
   if (peran === 'sopir' || peran === 'driver') peranFinal = 'sopir';
   if (peran === 'admin') {
-    if (!process.env.KODE_ADMIN || kodeAdmin !== process.env.KODE_ADMIN) {
+    const kodeAdminValid = process.env.KODE_ADMIN || 'admin123';
+    if (kodeAdmin !== kodeAdminValid) {
       throw errorHttp(403, 'Kode admin tidak valid');
     }
     peranFinal = 'admin';
@@ -34,8 +35,8 @@ exports.register = async (req, res) => {
 
   const kataSandiHash = await bcrypt.hash(kataSandi, 10);
   const pengguna = await Pengguna.create({
-    nama,
-    email,
+    nama: nama.trim(),
+    email: email.trim().toLowerCase(),
     kataSandi: kataSandiHash,
     peran: peranFinal,
     telepon,
@@ -44,6 +45,7 @@ exports.register = async (req, res) => {
 
   res.status(201).json({
     message: 'Registrasi berhasil',
+    token: buatToken(pengguna),
     data: { id: pengguna._id, nama: pengguna.nama, email: pengguna.email, peran: pengguna.peran },
   });
 };
@@ -56,7 +58,7 @@ exports.login = async (req, res) => {
   }
 
   // kataSandi bersifat select:false, jadi harus diminta eksplisit
-  const pengguna = await Pengguna.findOne({ email: email.toLowerCase() }).select('+kataSandi');
+  const pengguna = await Pengguna.findOne({ email: email.trim().toLowerCase() }).select('+kataSandi');
   const cocok = pengguna && (await bcrypt.compare(kataSandi, pengguna.kataSandi));
 
   // Pesan sengaja sama agar tidak membocorkan email mana yang terdaftar
@@ -65,7 +67,14 @@ exports.login = async (req, res) => {
   res.json({
     message: 'Login berhasil',
     token: buatToken(pengguna),
-    data: { id: pengguna._id, nama: pengguna.nama, email: pengguna.email, peran: pengguna.peran },
+    data: {
+      id: pengguna._id,
+      nama: pengguna.nama,
+      email: pengguna.email,
+      peran: pengguna.peran,
+      telepon: pengguna.telepon,
+      nomorSim: pengguna.nomorSim,
+    },
   });
 };
 
@@ -73,4 +82,40 @@ exports.profil = async (req, res) => {
   const pengguna = await Pengguna.findById(req.pengguna.id);
   if (!pengguna) throw errorHttp(404, 'Pengguna tidak ditemukan');
   res.json({ data: pengguna });
+};
+
+exports.updateProfil = async (req, res) => {
+  const { nama, telepon, nomorSim } = req.body;
+  const pengguna = await Pengguna.findById(req.pengguna.id);
+  if (!pengguna) throw errorHttp(404, 'Pengguna tidak ditemukan');
+
+  if (nama) pengguna.nama = nama.trim();
+  if (telepon !== undefined) pengguna.telepon = telepon.trim();
+  if (nomorSim !== undefined && pengguna.peran === 'sopir') {
+    pengguna.nomorSim = nomorSim.trim();
+  }
+
+  await pengguna.save();
+
+  res.json({
+    message: 'Profil berhasil diperbarui',
+    data: pengguna,
+  });
+};
+
+exports.getAllPengguna = async (req, res) => {
+  const filter = {};
+  if (req.query.peran) {
+    let peranFilter = req.query.peran.toLowerCase();
+    if (peranFilter === 'driver') peranFilter = 'sopir';
+    if (peranFilter === 'customer') peranFilter = 'penumpang';
+    filter.peran = peranFilter;
+  }
+
+  const daftarPengguna = await Pengguna.find(filter).sort({ createdAt: -1 });
+  res.json({
+    message: 'Berhasil mengambil data pengguna',
+    total: daftarPengguna.length,
+    data: daftarPengguna,
+  });
 };

@@ -1,9 +1,18 @@
 {
   "version": 2,
-  "rewrites": [
+  "builds": [
     {
-      "source": "/(.*)",
-      "destination": "/sipp-backend/app.js"
+      "src": "sipp-backend/app.js",
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": ["sipp-backend/public/**"]
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "sipp-backend/app.js"
     }
   ]
 }

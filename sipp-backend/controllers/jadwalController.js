@@ -1,6 +1,7 @@
 const Jadwal = require('../models/jadwalModel');
 const Rute = require('../models/ruteModel');
 const Kendaraan = require('../models/kendaraanModel');
+const Pengguna = require('../models/penggunaModel');
 const Pemesanan = require('../models/pemesananModel');
 const { errorHttp } = require('../middlewares/errorHandler');
 
@@ -10,13 +11,25 @@ exports.getAllJadwal = async (req, res) => {
   if (req.query.rute) filter.rute = req.query.rute;
   if (req.query.sopir) filter.sopir = req.query.sopir;
 
+  // Filter berdasarkan asal / tujuan rute jika diberikan
+  if (req.query.asal || req.query.tujuan) {
+    const filterRute = {};
+    if (req.query.asal) filterRute.asal = new RegExp(req.query.asal.trim(), 'i');
+    if (req.query.tujuan) filterRute.tujuan = new RegExp(req.query.tujuan.trim(), 'i');
+    const ruteCocok = await Rute.find(filterRute).select('_id');
+    filter.rute = { $in: ruteCocok.map((r) => r._id) };
+  }
+
   // Filter berdasarkan tanggal keberangkatan jika ada
   if (req.query.tanggal) {
-    const awalHari = new Date(req.query.tanggal);
-    awalHari.setHours(0, 0, 0, 0);
-    const akhirHari = new Date(req.query.tanggal);
-    akhirHari.setHours(23, 59, 59, 999);
-    filter.waktuBerangkat = { $gte: awalHari, $lte: akhirHari };
+    const tgl = new Date(req.query.tanggal);
+    if (!isNaN(tgl.getTime())) {
+      const awalHari = new Date(tgl);
+      awalHari.setHours(0, 0, 0, 0);
+      const akhirHari = new Date(tgl);
+      akhirHari.setHours(23, 59, 59, 999);
+      filter.waktuBerangkat = { $gte: awalHari, $lte: akhirHari };
+    }
   }
 
   const daftarJadwal = await Jadwal.find(filter)
@@ -25,29 +38,36 @@ exports.getAllJadwal = async (req, res) => {
     .populate('sopir', 'nama email telepon nomorSim')
     .sort({ waktuBerangkat: 1 });
 
-  // Hitung ketersediaan kursi untuk setiap jadwal
-  const hasil = await Promise.all(
-    daftarJadwal.map(async (j) => {
-      const pesananAktif = await Pemesanan.find({
-        jadwal: j._id,
-        status: { $in: ['MENUNGGU', 'LUNAS'] },
-      });
+  // Hitung kursi terisi dalam 1 query agar efisien
+  const jadwalIds = daftarJadwal.map((j) => j._id);
+  const pesananAktif = await Pemesanan.find({
+    $or: [{ jadwal: { $in: jadwalIds } }, { jadwalPulang: { $in: jadwalIds } }],
+    status: { $in: ['MENUNGGU', 'LUNAS'] },
+  }).select('jadwal jadwalPulang penumpang');
 
-      const kursiTerisi = pesananAktif.reduce(
-        (total, p) => total + (p.penumpang ? p.penumpang.length : 0),
-        0
-      );
+  const petaTerisi = {};
+  pesananAktif.forEach((p) => {
+    const jml = p.penumpang ? p.penumpang.length : 0;
+    const idPergi = String(p.jadwal);
+    petaTerisi[idPergi] = (petaTerisi[idPergi] || 0) + jml;
 
-      const totalKapasitas = j.kendaraan ? j.kendaraan.kapasitas : 12;
-      const sisaKursi = Math.max(0, totalKapasitas - kursiTerisi);
+    if (p.jadwalPulang) {
+      const idPulang = String(p.jadwalPulang);
+      petaTerisi[idPulang] = (petaTerisi[idPulang] || 0) + jml;
+    }
+  });
 
-      return {
-        ...j.toObject(),
-        kursiTerisi,
-        sisaKursi,
-      };
-    })
-  );
+  const hasil = daftarJadwal.map((j) => {
+    const kursiTerisi = petaTerisi[String(j._id)] || 0;
+    const totalKapasitas = j.kendaraan ? j.kendaraan.kapasitas : 12;
+    const sisaKursi = Math.max(0, totalKapasitas - kursiTerisi);
+
+    return {
+      ...j.toObject(),
+      kursiTerisi,
+      sisaKursi,
+    };
+  });
 
   res.json({
     message: 'Berhasil mengambil daftar jadwal',
@@ -64,17 +84,19 @@ exports.getJadwalById = async (req, res) => {
 
   if (!jadwal) throw errorHttp(404, 'Data jadwal tidak ditemukan');
 
-  // Ambil daftar nomor kursi yang sudah dipesan
+  // Ambil daftar nomor kursi yang sudah dipesan (baik pergi maupun pulang)
   const pesananAktif = await Pemesanan.find({
-    jadwal: jadwal._id,
+    $or: [{ jadwal: jadwal._id }, { jadwalPulang: jadwal._id }],
     status: { $in: ['MENUNGGU', 'LUNAS'] },
   });
 
   const kursiTerpesan = [];
   pesananAktif.forEach((p) => {
+    const sebagaiPulang = p.jadwalPulang && String(p.jadwalPulang) === String(jadwal._id);
     if (p.penumpang && Array.isArray(p.penumpang)) {
       p.penumpang.forEach((pen) => {
-        if (pen.nomorKursi) kursiTerpesan.push(pen.nomorKursi);
+        const nomor = sebagaiPulang ? pen.nomorKursiPulang : pen.nomorKursi;
+        if (nomor) kursiTerpesan.push(nomor);
       });
     }
   });
@@ -99,16 +121,25 @@ exports.tambahJadwal = async (req, res) => {
     throw errorHttp(400, 'rute, kendaraan, waktuBerangkat, dan harga wajib diisi');
   }
 
+  const tBerangkat = new Date(waktuBerangkat);
+  if (isNaN(tBerangkat.getTime())) {
+    throw errorHttp(400, 'Format waktuBerangkat tidak valid');
+  }
+
   const cekRute = await Rute.findById(rute);
   if (!cekRute) throw errorHttp(404, 'Rute tidak ditemukan');
 
   const cekKendaraan = await Kendaraan.findById(kendaraan);
   if (!cekKendaraan) throw errorHttp(404, 'Kendaraan tidak ditemukan');
 
-  const tBerangkat = new Date(waktuBerangkat);
-  let tTiba = waktuTiba ? new Date(waktuTiba) : null;
+  if (sopir) {
+    const cekSopir = await Pengguna.findById(sopir);
+    if (!cekSopir || cekSopir.peran !== 'sopir') {
+      throw errorHttp(400, 'Pengguna yang dipilih bukan akun sopir yang valid');
+    }
+  }
 
-  // Jika waktuTiba tidak diisi, hitung otomatis dari durasiMenit rute
+  let tTiba = waktuTiba ? new Date(waktuTiba) : null;
   if (!tTiba || isNaN(tTiba.getTime())) {
     tTiba = new Date(tBerangkat.getTime() + (cekRute.durasiMenit || 300) * 60000);
   }
@@ -142,9 +173,25 @@ exports.ubahJadwal = async (req, res) => {
 
   if (rute) jadwal.rute = rute;
   if (kendaraan) jadwal.kendaraan = kendaraan;
-  if (sopir !== undefined) jadwal.sopir = sopir;
-  if (waktuBerangkat) jadwal.waktuBerangkat = new Date(waktuBerangkat);
-  if (waktuTiba) jadwal.waktuTiba = new Date(waktuTiba);
+  if (sopir !== undefined) {
+    if (sopir) {
+      const cekSopir = await Pengguna.findById(sopir);
+      if (!cekSopir || cekSopir.peran !== 'sopir') {
+        throw errorHttp(400, 'Pengguna yang dipilih bukan akun sopir yang valid');
+      }
+    }
+    jadwal.sopir = sopir || null;
+  }
+  if (waktuBerangkat) {
+    const tBerangkat = new Date(waktuBerangkat);
+    if (isNaN(tBerangkat.getTime())) throw errorHttp(400, 'Format waktuBerangkat tidak valid');
+    jadwal.waktuBerangkat = tBerangkat;
+  }
+  if (waktuTiba) {
+    const tTiba = new Date(waktuTiba);
+    if (isNaN(tTiba.getTime())) throw errorHttp(400, 'Format waktuTiba tidak valid');
+    jadwal.waktuTiba = tTiba;
+  }
   if (harga !== undefined) jadwal.harga = Number(harga);
   if (status) jadwal.status = status.toUpperCase();
 

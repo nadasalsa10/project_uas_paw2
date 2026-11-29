@@ -4,6 +4,11 @@ const pemesananController = require('../controllers/pemesananController');
 const cekToken = require('../middlewares/cekToken');
 const cekPeran = require('../middlewares/cekPeran');
 
+// Antrean daftar tunggu (waiting list)
+router.get('/waiting-list', cekToken, pemesananController.getWaitingList);
+router.post('/waiting-list', cekToken, pemesananController.gabungWaitingList);
+router.delete('/waiting-list/:id', cekToken, pemesananController.batalWaitingList);
+
 // Validasi tiket / scan QR (dapat diakses sopir & admin)
 router.post('/validasi', cekToken, cekPeran('admin', 'sopir'), pemesananController.validasiTiket);
 

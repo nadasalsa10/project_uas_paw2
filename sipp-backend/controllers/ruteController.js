@@ -26,7 +26,7 @@ exports.getRuteById = async (req, res) => {
 };
 
 exports.tambahRute = async (req, res) => {
-  const { asal, tujuan, durasiMenit, hargaDasar, aktif } = req.body;
+  const { asal, tujuan, jarakKm, durasiMenit, hargaDasar, aktif } = req.body;
 
   if (!asal || !tujuan || hargaDasar === undefined) {
     throw errorHttp(400, 'asal, tujuan, dan hargaDasar wajib diisi');
@@ -35,7 +35,8 @@ exports.tambahRute = async (req, res) => {
   const ruteBaru = await Rute.create({
     asal: asal.trim(),
     tujuan: tujuan.trim(),
-    durasiMenit: durasiMenit || 300,
+    jarakKm: jarakKm !== undefined ? Number(jarakKm) : 0,
+    durasiMenit: durasiMenit !== undefined ? Number(durasiMenit) : 300,
     hargaDasar: Number(hargaDasar),
     aktif: aktif !== undefined ? aktif : true,
   });
@@ -47,13 +48,14 @@ exports.tambahRute = async (req, res) => {
 };
 
 exports.ubahRute = async (req, res) => {
-  const { asal, tujuan, durasiMenit, hargaDasar, aktif } = req.body;
+  const { asal, tujuan, jarakKm, durasiMenit, hargaDasar, aktif } = req.body;
 
   const rute = await Rute.findById(req.params.id);
   if (!rute) throw errorHttp(404, 'Data rute tidak ditemukan');
 
   if (asal) rute.asal = asal.trim();
   if (tujuan) rute.tujuan = tujuan.trim();
+  if (jarakKm !== undefined) rute.jarakKm = Number(jarakKm);
   if (durasiMenit !== undefined) rute.durasiMenit = Number(durasiMenit);
   if (hargaDasar !== undefined) rute.hargaDasar = Number(hargaDasar);
   if (aktif !== undefined) rute.aktif = Boolean(aktif);

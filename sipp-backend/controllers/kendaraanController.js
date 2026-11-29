@@ -24,7 +24,7 @@ exports.getKendaraanById = async (req, res) => {
 };
 
 exports.tambahKendaraan = async (req, res) => {
-  const { nama, platNomor, kapasitas, fasilitas, kursi, status } = req.body;
+  const { nama, tipe, platNomor, kapasitas, fasilitas, kursi, status } = req.body;
 
   if (!nama || !platNomor) {
     throw errorHttp(400, 'nama dan platNomor wajib diisi');
@@ -48,6 +48,7 @@ exports.tambahKendaraan = async (req, res) => {
 
   const kendaraanBaru = await Kendaraan.create({
     nama: nama.trim(),
+    tipe: tipe ? tipe.trim() : 'Travel',
     platNomor: platNomor.trim().toUpperCase(),
     kapasitas: kap,
     fasilitas: Array.isArray(fasilitas) ? fasilitas : (fasilitas ? [fasilitas] : []),
@@ -62,7 +63,7 @@ exports.tambahKendaraan = async (req, res) => {
 };
 
 exports.ubahKendaraan = async (req, res) => {
-  const { nama, platNomor, kapasitas, fasilitas, kursi, status } = req.body;
+  const { nama, tipe, platNomor, kapasitas, fasilitas, kursi, status } = req.body;
 
   const kendaraan = await Kendaraan.findById(req.params.id);
   if (!kendaraan) throw errorHttp(404, 'Data kendaraan tidak ditemukan');
@@ -74,6 +75,7 @@ exports.ubahKendaraan = async (req, res) => {
   }
 
   if (nama) kendaraan.nama = nama.trim();
+  if (tipe) kendaraan.tipe = tipe.trim();
   if (kapasitas !== undefined) kendaraan.kapasitas = Number(kapasitas);
   if (fasilitas !== undefined) {
     kendaraan.fasilitas = Array.isArray(fasilitas) ? fasilitas : [fasilitas];

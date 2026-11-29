@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const kendaraanSchema = new mongoose.Schema(
   {
     nama: { type: String, required: true, trim: true },
+    tipe: { type: String, default: 'Travel', trim: true },
     platNomor: { type: String, required: true, unique: true, uppercase: true, trim: true },
     kapasitas: { type: Number, default: 12, min: 1 },
     fasilitas: [{ type: String, trim: true }],

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIPP - Sistem Informasi Pemesanan Pulang Pergi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            sipp: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e40af',
+              900: '#1e3a8a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+  <!-- Navbar -->
+  <header class="bg-sipp-900 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+      <a href="#beranda" onclick="gantiHalaman('beranda')" class="flex items-center space-x-2.5">
+        <div class="bg-blue-500 text-white p-2 rounded-lg font-bold text-lg leading-none">
+          <i class="fa-solid fa-van-shuttle"></i>
+        </div>
+        <div>
+          <span class="font-extrabold text-xl tracking-wider text-white">SIPP</span>
+          <span class="text-[11px] block text-blue-200 leading-tight hidden sm:block">Pulang Pergi Travel</span>
+        </div>
+      </a>
+
+      <nav id="navLinks" class="hidden md:flex items-center space-x-5 text-sm font-medium"></nav>
+
+      <div id="navAuth" class="flex items-center space-x-2"></div>
+    </div>
+    <!-- Mobile Nav -->
+    <div id="mobileNav" class="md:hidden border-t border-blue-800 px-4 py-2 flex space-x-4 overflow-x-auto text-xs font-medium"></div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="fixed top-16 right-4 z-50 space-y-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Main Content -->
+  <main id="appMain" class="flex-1"></main>
+
+  <!-- Modal Container -->
+  <div id="modalOverlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div id="modalCard" class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6"></div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-400 text-xs py-5 mt-12">
+    <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+      <span>&copy; 2026 SIPP - Kelompok 5 PAW2. Express.js + MongoDB REST API.</span>
+      <span id="apiStatusText" class="text-slate-500">Memeriksa koneksi API...</span>
+    </div>
+  </footer>
+
+  <script src="/app/app.js"></script>
+</body>
+</html>
