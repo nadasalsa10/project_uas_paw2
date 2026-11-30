@@ -133,24 +133,30 @@
         </header>
 
         <!-- Page Body -->
-        <main class="flex-1 overflow-y-auto p-4 md:p-6">
-            @if(session('success'))
-                <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg flex items-center shadow-sm">
-                    <i class="fa-solid fa-circle-check text-emerald-500 mr-3 text-lg"></i>
-                    <span class="text-sm font-medium">{{ session('success') }}</span>
-                </div>
-            @endif
-            @if(session('error'))
-                <div class="mb-4 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-lg flex items-center shadow-sm">
-                    <i class="fa-solid fa-triangle-exclamation text-rose-500 mr-3 text-lg"></i>
-                    <span class="text-sm font-medium">{{ session('error') }}</span>
-                </div>
-            @endif
+        <main id="adminScrollArea" class="flex-1 overflow-y-auto p-4 md:p-6">
+            <div id="adminScrollContent">
+                @if(session('success'))
+                    <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg flex items-center shadow-sm">
+                        <i class="fa-solid fa-circle-check text-emerald-500 mr-3 text-lg"></i>
+                        <span class="text-sm font-medium">{{ session('success') }}</span>
+                    </div>
+                @endif
+                @if(session('error'))
+                    <div class="mb-4 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-lg flex items-center shadow-sm">
+                        <i class="fa-solid fa-triangle-exclamation text-rose-500 mr-3 text-lg"></i>
+                        <span class="text-sm font-medium">{{ session('error') }}</span>
+                    </div>
+                @endif
 
-            @yield('content')
+                @yield('content')
+            </div>
         </main>
     </div>
 
+    <script>
+        window.__lenisContainer = { wrapper: '#adminScrollArea', content: '#adminScrollContent' };
+    </script>
+    @include('partials.animations')
     @stack('scripts')
 </body>
 </html>

@@ -202,6 +202,7 @@
         </div>
     </div>
 
+    @include('partials.animations')
     @stack('scripts')
 </body>
 </html>

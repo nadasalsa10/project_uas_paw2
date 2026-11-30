@@ -52,5 +52,6 @@
             </button>
         </form>
     </div>
+    @include('partials.animations')
 </body>
 </html>

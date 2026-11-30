@@ -106,5 +106,6 @@
             </div>
         </div>
     </div>
+    @include('partials.animations')
 </body>
 </html>

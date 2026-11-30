@@ -31,6 +31,148 @@ const state = {
   adminTab: 'rute',
 };
 
+// ---------- Lenis + GSAP ScrollTrigger + Motion Setup ----------
+let lenisInstance = null;
+
+function setupSmoothScroll() {
+  if (lenisInstance || !window.Lenis || !window.gsap || !window.ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+  lenisInstance = new Lenis({
+    duration: 1.15,
+    easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+    smoothWheel: true,
+  });
+  lenisInstance.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add((time) => {
+    lenisInstance.raf(time * 1000);
+  });
+  gsap.ticker.lagSmoothing(0);
+}
+
+function splitWordsAndAnimate() {
+  if (!window.gsap || !window.ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+
+  document.querySelectorAll('#appMain h1, #appMain h2, #appMain h3').forEach((el) => {
+    if (el.dataset.wordsInit) return;
+    el.dataset.wordsInit = '1';
+
+    const originalNodes = Array.from(el.childNodes);
+    const fragment = document.createDocumentFragment();
+    originalNodes.forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        node.textContent.split(/(\s+)/).forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) {
+            fragment.appendChild(document.createTextNode(' '));
+          } else {
+            const outer = document.createElement('span');
+            outer.className = 'inline-block overflow-hidden align-bottom';
+            const inner = document.createElement('span');
+            inner.className = 'gsap-word inline-block will-change-transform';
+            inner.textContent = part;
+            outer.appendChild(inner);
+            fragment.appendChild(outer);
+          }
+        });
+      } else {
+        fragment.appendChild(node.cloneNode(true));
+      }
+    });
+
+    el.innerHTML = '';
+    el.appendChild(fragment);
+
+    const words = el.querySelectorAll('.gsap-word');
+    if (words.length) {
+      gsap.fromTo(
+        words,
+        { yPercent: 115, opacity: 0 },
+        {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.65,
+          stagger: 0.055,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 93%',
+            once: true,
+          },
+        }
+      );
+    }
+  });
+  ScrollTrigger.refresh();
+}
+
+function setupMotionCards() {
+  if (!window.Motion) return;
+  const { animate, inView } = window.Motion;
+
+  let idx = 0;
+  document.querySelectorAll('#appMain div[class*="rounded-2xl"], #appMain form[class*="rounded-2xl"]').forEach((card) => {
+    if (card.dataset.motionCard) return;
+    if (card.parentElement && card.parentElement.closest('[data-motion-card]')) return;
+    const rect = card.getBoundingClientRect();
+    if (rect.width < 120 || rect.height < 56) return;
+
+    card.dataset.motionCard = '1';
+    card.style.transitionProperty = 'color, background-color, border-color, box-shadow';
+    const delay = Math.min((idx % 6) * 0.05, 0.25);
+    idx++;
+
+    card.style.opacity = '0';
+    card.style.transform = 'translateY(18px)';
+
+    inView(
+      card,
+      () => {
+        animate(
+          card,
+          { opacity: [0, 1], y: [18, 0] },
+          { duration: 0.45, delay, easing: [0.22, 1, 0.36, 1] }
+        );
+      },
+      { amount: 0.04 }
+    );
+
+    card.addEventListener('mouseenter', () => {
+      animate(card, { y: -3, scale: 1.008 }, { duration: 0.2, easing: 'ease-out' });
+    });
+    card.addEventListener('mouseleave', () => {
+      animate(card, { y: 0, scale: 1 }, { duration: 0.2, easing: 'ease-out' });
+    });
+  });
+
+  document.querySelectorAll('#appMain button[type="submit"], #appMain button[class*="rounded-xl"], header button[class*="rounded-lg"]').forEach((btn) => {
+    if (btn.dataset.motionTile) return;
+    btn.dataset.motionTile = '1';
+    btn.style.transitionProperty = 'color, background-color, border-color, box-shadow';
+
+    btn.addEventListener('mouseenter', () => {
+      animate(btn, { y: -2, scale: 1.02 }, { duration: 0.16, easing: 'ease-out' });
+    });
+    btn.addEventListener('mouseleave', () => {
+      animate(btn, { y: 0, scale: 1 }, { duration: 0.16, easing: 'ease-out' });
+    });
+    btn.addEventListener('mousedown', () => {
+      animate(btn, { scale: 0.97 }, { duration: 0.09 });
+    });
+    btn.addEventListener('mouseup', () => {
+      animate(btn, { scale: 1.02 }, { duration: 0.1 });
+    });
+  });
+}
+
+function initAnimations() {
+  setupSmoothScroll();
+  requestAnimationFrame(() => {
+    splitWordsAndAnimate();
+    setupMotionCards();
+  });
+}
+
 // ---------- Helper HTTP & Toast ----------
 async function apiFetch(endpoint, options = {}) {
   const headers = { ...(options.headers || {}) };
@@ -96,12 +238,14 @@ function bukaModal(html) {
   document.getElementById('modalCard').innerHTML = html;
   overlay.classList.remove('hidden');
   overlay.classList.add('flex');
+  if (lenisInstance) lenisInstance.stop();
 }
 
 function tutupModal() {
   const overlay = document.getElementById('modalOverlay');
   overlay.classList.add('hidden');
   overlay.classList.remove('flex');
+  if (lenisInstance) lenisInstance.start();
 }
 
 // ---------- Navigasi & Autentikasi ----------
@@ -167,6 +311,8 @@ function renderNavbar() {
 async function gantiHalaman(nama) {
   state.halaman = nama;
   renderNavbar();
+  if (lenisInstance) lenisInstance.scrollTo(0, { immediate: true });
+  else window.scrollTo(0, 0);
   const main = document.getElementById('appMain');
   main.innerHTML = `<div class="p-12 text-center text-gray-500 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat data...</div>`;
 
@@ -176,6 +322,8 @@ async function gantiHalaman(nama) {
     else if (nama === 'pesanan') await renderPesananSaya();
     else if (nama === 'sopir') await renderPortalSopir();
     else if (nama === 'admin') await renderPortalAdmin();
+
+    initAnimations();
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -208,8 +356,8 @@ function renderLogin(tab = 'login') {
       </div>
 
       <div class="flex border-b border-gray-100 text-xs font-bold">
-        <button onclick="renderLogin('login')" class="flex-1 py-3 ${tab === 'login' ? 'text-blue-700 border-b-2 border-blue-700 bg-blue-50/40' : 'text-gray-500'}">Masuk</button>
-        <button onclick="renderLogin('register')" class="flex-1 py-3 ${tab === 'register' ? 'text-blue-700 border-b-2 border-blue-700 bg-blue-50/40' : 'text-gray-500'}">Daftar Baru</button>
+        <button onclick="renderLogin('login'); initAnimations();" class="flex-1 py-3 ${tab === 'login' ? 'text-blue-700 border-b-2 border-blue-700 bg-blue-50/40' : 'text-gray-500'}">Masuk</button>
+        <button onclick="renderLogin('register'); initAnimations();" class="flex-1 py-3 ${tab === 'register' ? 'text-blue-700 border-b-2 border-blue-700 bg-blue-50/40' : 'text-gray-500'}">Daftar Baru</button>
       </div>
 
       <div class="p-6">
@@ -432,7 +580,7 @@ function setTipePerjalanan(tipe) {
   state.filterCari.tipePerjalanan = tipe;
   state.bookingDraft.jadwalPergi = null;
   state.bookingDraft.jadwalPulang = null;
-  renderBeranda();
+  renderBeranda().then(initAnimations);
 }
 
 function cariJadwal(e) {
@@ -441,14 +589,14 @@ function cariJadwal(e) {
   state.filterCari.tujuan = document.getElementById('cariTujuan').value;
   state.filterCari.tanggal = document.getElementById('cariTanggal').value;
   state.filterCari.jumlahPenumpang = Number(document.getElementById('cariPenumpang').value);
-  renderBeranda();
+  renderBeranda().then(initAnimations);
 }
 
 function resetFilterJadwal() {
   state.filterCari.asal = '';
   state.filterCari.tujuan = '';
   state.filterCari.tanggal = '';
-  renderBeranda();
+  renderBeranda().then(initAnimations);
 }
 
 function renderKartuJadwal(j) {
@@ -521,7 +669,7 @@ async function mulaiPemesanan(jadwalId) {
       state.filterCari.asal = jadwal.rute.tujuan;
       state.filterCari.tujuan = jadwal.rute.asal;
       showToast('Jadwal berangkat dipilih! Silakan pilih jadwal pulang.');
-      return renderBeranda();
+      return renderBeranda().then(initAnimations);
     }
 
     if (state.filterCari.tipePerjalanan === 'PULANG_PERGI' && state.bookingDraft.jadwalPergi) {
@@ -792,7 +940,7 @@ async function bayarPesanan(id) {
   try {
     await apiFetch(`/api/pemesanan/${id}/bayar`, { method: 'PATCH', body: JSON.stringify({}) });
     showToast('Pembayaran berhasil dikonfirmasi! E-Tiket aktif.');
-    renderPesananSaya();
+    renderPesananSaya().then(initAnimations);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -802,7 +950,7 @@ async function batalkanPesanan(id) {
   try {
     await apiFetch(`/api/pemesanan/${id}/batal`, { method: 'PATCH' });
     showToast('Pemesanan berhasil dibatalkan', 'info');
-    renderPesananSaya();
+    renderPesananSaya().then(initAnimations);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -812,7 +960,7 @@ async function batalWaitingList(id) {
   try {
     await apiFetch(`/api/pemesanan/waiting-list/${id}`, { method: 'DELETE' });
     showToast('Dihapus dari daftar tunggu', 'info');
-    renderPesananSaya();
+    renderPesananSaya().then(initAnimations);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -927,7 +1075,7 @@ async function ubahStatusTrip(jadwalId, status) {
       body: JSON.stringify({ status }),
     });
     showToast(`Status perjalanan diubah ke ${status}`);
-    renderPortalSopir();
+    renderPortalSopir().then(initAnimations);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -967,7 +1115,7 @@ async function renderPortalAdmin() {
           { id: 'pemesanan', label: 'Data Pemesanan' },
         ]
           .map(
-            (t) => `<button onclick="state.adminTab='${t.id}'; renderPortalAdmin()" class="px-4 py-2.5 whitespace-nowrap ${
+            (t) => `<button onclick="state.adminTab='${t.id}'; renderPortalAdmin().then(initAnimations)" class="px-4 py-2.5 whitespace-nowrap ${
               tab === t.id ? 'text-blue-700 border-b-2 border-blue-700' : 'text-gray-500'
             }">${t.label}</button>`
           )
@@ -1131,7 +1279,7 @@ async function adminTambahRute(e) {
       }),
     });
     showToast('Rute baru berhasil ditambahkan');
-    renderPortalAdmin();
+    renderPortalAdmin().then(initAnimations);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -1152,7 +1300,7 @@ async function adminTambahKendaraan(e) {
       }),
     });
     showToast('Armada baru berhasil ditambahkan');
-    renderPortalAdmin();
+    renderPortalAdmin().then(initAnimations);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -1172,7 +1320,7 @@ async function adminTambahJadwal(e) {
       }),
     });
     showToast('Jadwal baru berhasil diterbitkan');
-    renderPortalAdmin();
+    renderPortalAdmin().then(initAnimations);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -1183,7 +1331,7 @@ async function adminHapus(modul, id) {
   try {
     await apiFetch(`/api/${modul}/${id}`, { method: 'DELETE' });
     showToast(`Data ${modul} dihapus`, 'info');
-    renderPortalAdmin();
+    renderPortalAdmin().then(initAnimations);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -1191,6 +1339,7 @@ async function adminHapus(modul, id) {
 
 // ---------- Inisialisasi Awal ----------
 (async function init() {
+  setupSmoothScroll();
   try {
     const apiRes = await apiFetch('/api');
     document.getElementById('apiStatusText').textContent = `API Online: ${apiRes.message}`;
