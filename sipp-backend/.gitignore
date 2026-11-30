@@ -1,2 +1,4 @@
 node_modules
 .env
+/public/fonts-manifest.dev.json
+/database/*.sqlite
