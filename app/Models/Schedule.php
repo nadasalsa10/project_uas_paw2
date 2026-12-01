@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Schedule extends Model
 {
@@ -77,9 +79,9 @@ class Schedule extends Model
         $bookedSeats = BookingSeat::whereHas('bookingTrip', function ($q) {
             $q->where('schedule_id', $this->id)
                 ->whereHas('booking', function ($bq) {
-                    $bq->whereIn('status', ['PENDING_PAYMENT', 'PAYMENT_PROCESSING', 'PAID', 'CONFIRMED', 'WAITING_DEPARTURE', 'BOARDING', 'IN_TRANSIT']);
+                    $bq->whereIn('status', Booking::ACTIVE_STATUSES);
                 });
-        })->whereIn('status', ['LOCKED', 'BOOKED'])->count();
+        })->whereIn('status', ['RESERVED', 'BOOKED'])->count();
 
         return max(0, $totalCapacity - $bookedSeats);
     }
@@ -89,23 +91,150 @@ class Schedule extends Model
         return $this->available_seats_count <= 0;
     }
 
+    public static function intervalsOverlap(Carbon|string $depA, Carbon|string $arrA, Carbon|string $depB, Carbon|string $arrB): bool
+    {
+        $startA = $depA instanceof Carbon ? $depA : Carbon::parse($depA);
+        $endA = $arrA instanceof Carbon ? $arrA : Carbon::parse($arrA);
+        $startB = $depB instanceof Carbon ? $depB : Carbon::parse($depB);
+        $endB = $arrB instanceof Carbon ? $arrB : Carbon::parse($arrB);
+
+        return $startA->lt($endB) && $endA->gt($startB);
+    }
+
+    public static function hasConflict(string $column, int|string $ownerId, Carbon|string $departure, Carbon|string $arrival, ?int $ignoreScheduleId = null): bool
+    {
+        $start = $departure instanceof Carbon ? $departure : Carbon::parse($departure);
+        $end = $arrival instanceof Carbon ? $arrival : Carbon::parse($arrival);
+
+        return self::where($column, $ownerId)
+            ->where('status', '!=', 'CANCELLED')
+            ->when($ignoreScheduleId, fn ($q) => $q->where('id', '!=', $ignoreScheduleId))
+            ->where('departure_time', '<', $end)
+            ->where('arrival_time', '>', $start)
+            ->exists();
+    }
+
+    public static function hasDriverConflict(int|string $driverId, Carbon|string $departure, Carbon|string $arrival, ?int $ignoreScheduleId = null): bool
+    {
+        return self::hasConflict('driver_id', $driverId, $departure, $arrival, $ignoreScheduleId);
+    }
+
+    public static function hasVehicleConflict(int|string $vehicleId, Carbon|string $departure, Carbon|string $arrival, ?int $ignoreScheduleId = null): bool
+    {
+        return self::hasConflict('vehicle_id', $vehicleId, $departure, $arrival, $ignoreScheduleId);
+    }
+
+    public static function findAvailableDriver(Carbon|string $departure, Carbon|string $arrival, int $rotationOffset = 0, ?int $ignoreScheduleId = null): ?Driver
+    {
+        $drivers = Driver::where('status', '!=', 'INACTIVE')->orderBy('id', 'asc')->get();
+        if ($drivers->isEmpty()) {
+            return null;
+        }
+
+        $count = $drivers->count();
+        for ($i = 0; $i < $count; $i++) {
+            $candidate = $drivers[($i + $rotationOffset) % $count];
+            if (! self::hasDriverConflict($candidate->id, $departure, $arrival, $ignoreScheduleId)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public static function findAvailableVehicle(Carbon|string $departure, Carbon|string $arrival, int $rotationOffset = 0, ?int $ignoreScheduleId = null): ?Vehicle
+    {
+        $vehicles = Vehicle::where('status', 'ACTIVE')->orderBy('id', 'asc')->get();
+        if ($vehicles->isEmpty()) {
+            return null;
+        }
+
+        $count = $vehicles->count();
+        for ($i = 0; $i < $count; $i++) {
+            $candidate = $vehicles[($i + $rotationOffset) % $count];
+            if (! self::hasVehicleConflict($candidate->id, $departure, $arrival, $ignoreScheduleId)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Rebalance unassigned or conflicting upcoming WAITING schedules across active drivers
+     * without ever double-booking the same driver on overlapping time intervals.
+     */
     public static function rebalanceDriverAssignments(): void
     {
-        $drivers = Driver::where('status', 'ACTIVE')->get();
+        $drivers = Driver::where('status', '!=', 'INACTIVE')->orderBy('id', 'asc')->get();
         if ($drivers->isEmpty()) {
             return;
         }
 
-        $driverCount = $drivers->count();
-        $schedules = self::where('status', 'WAITING')
-            ->where('departure_time', '>=', now())
+        $driverIntervals = [];
+        foreach ($drivers as $driver) {
+            $driverIntervals[$driver->id] = [];
+        }
+
+        $activeSchedules = self::where('status', '!=', 'CANCELLED')
+            ->where('arrival_time', '>=', now())
+            ->withCount(['bookingTrips', 'tickets'])
+            ->orderBy('departure_time', 'asc')
             ->orderBy('id', 'asc')
             ->get();
 
-        foreach ($schedules as $idx => $schedule) {
-            $assignedDriver = $drivers[$idx % $driverCount];
-            if ($schedule->driver_id !== $assignedDriver->id) {
-                $schedule->update(['driver_id' => $assignedDriver->id]);
+        $needsAssignment = new Collection;
+
+        foreach ($activeSchedules as $schedule) {
+            $hasPassengers = ($schedule->booking_trips_count > 0) || ($schedule->tickets_count > 0);
+            $driverId = $schedule->driver_id;
+
+            $driverIsValid = $driverId && isset($driverIntervals[$driverId]);
+            $driverIsBusy = false;
+
+            if ($driverIsValid) {
+                foreach ($driverIntervals[$driverId] as [$existingDep, $existingArr]) {
+                    if (self::intervalsOverlap($schedule->departure_time, $schedule->arrival_time, $existingDep, $existingArr)) {
+                        $driverIsBusy = true;
+                        break;
+                    }
+                }
+            }
+
+            if ($driverIsValid && (! $driverIsBusy || $hasPassengers || $schedule->status !== 'WAITING')) {
+                $driverIntervals[$driverId][] = [$schedule->departure_time, $schedule->arrival_time];
+            } elseif ($schedule->status === 'WAITING') {
+                $needsAssignment->push($schedule);
+            }
+        }
+
+        foreach ($needsAssignment as $schedule) {
+            $bestDriver = null;
+            $lowestLoad = PHP_INT_MAX;
+
+            foreach ($drivers as $driver) {
+                $intervals = $driverIntervals[$driver->id];
+                $conflict = false;
+                foreach ($intervals as [$existingDep, $existingArr]) {
+                    if (self::intervalsOverlap($schedule->departure_time, $schedule->arrival_time, $existingDep, $existingArr)) {
+                        $conflict = true;
+                        break;
+                    }
+                }
+
+                if (! $conflict && count($intervals) < $lowestLoad) {
+                    $lowestLoad = count($intervals);
+                    $bestDriver = $driver;
+                }
+            }
+
+            if ($bestDriver) {
+                if ($schedule->driver_id !== $bestDriver->id) {
+                    $schedule->update(['driver_id' => $bestDriver->id]);
+                }
+                $driverIntervals[$bestDriver->id][] = [$schedule->departure_time, $schedule->arrival_time];
+            } elseif ($schedule->driver_id !== null) {
+                $schedule->update(['driver_id' => null]);
             }
         }
     }

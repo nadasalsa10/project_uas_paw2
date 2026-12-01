@@ -147,6 +147,16 @@
                         <span class="text-sm font-medium">{{ session('error') }}</span>
                     </div>
                 @endif
+                @if($errors->any())
+                    <div class="mb-4 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-lg flex items-start shadow-sm">
+                        <i class="fa-solid fa-circle-exclamation text-rose-500 mr-3 text-lg mt-0.5"></i>
+                        <ul class="text-sm font-medium list-disc list-inside space-y-0.5">
+                            @foreach($errors->all() as $err)
+                                <li>{{ $err }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
 
                 @yield('content')
             </div>

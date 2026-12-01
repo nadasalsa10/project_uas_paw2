@@ -8,6 +8,7 @@ use App\Models\BookingSeat;
 use App\Models\Notification;
 use App\Models\Payment;
 use App\Models\Ticket;
+use App\Models\WaitingList;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,15 +24,8 @@ class PaymentController extends Controller
         }
 
         // Auto expire check
-        if ($booking->status === 'PENDING_PAYMENT' && Carbon::now()->greaterThan($booking->expires_at)) {
-            DB::transaction(function () use ($booking) {
-                $booking->update(['status' => 'EXPIRED']);
-                $booking->payment()->update(['payment_status' => 'EXPIRED']);
-
-                BookingSeat::whereHas('bookingTrip', function ($q) use ($booking) {
-                    $q->where('booking_id', $booking->id);
-                })->update(['status' => 'EXPIRED']);
-            });
+        if ($booking->status === 'PENDING_PAYMENT' && $booking->expires_at && Carbon::now()->greaterThan($booking->expires_at)) {
+            $this->expireBooking($booking);
         }
 
         $booking->load(['bookingTrips.schedule.route', 'bookingTrips.schedule.vehicle', 'passengers', 'payment']);
@@ -43,6 +37,13 @@ class PaymentController extends Controller
     {
         if ($booking->user_id !== Auth::id()) {
             abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
+        }
+
+        if ($booking->status === 'PENDING_PAYMENT' && $booking->expires_at && Carbon::now()->greaterThan($booking->expires_at)) {
+            $this->expireBooking($booking);
+
+            return redirect()->route('customer.payment.show', $booking->id)
+                ->with('error', 'Waktu pembayaran pesanan ini telah berakhir (Expired).');
         }
 
         if ($booking->status !== 'PENDING_PAYMENT') {
@@ -113,5 +114,23 @@ class PaymentController extends Controller
         $booking->load(['bookingTrips.schedule.route', 'tickets.passenger', 'tickets.schedule.route', 'tickets.bookingSeat.vehicleSeat']);
 
         return view('customer.payment_success', compact('booking'));
+    }
+
+    private function expireBooking(Booking $booking): void
+    {
+        DB::transaction(function () use ($booking) {
+            $booking->update(['status' => 'EXPIRED']);
+            $booking->payment()->update(['payment_status' => 'EXPIRED']);
+
+            BookingSeat::whereHas('bookingTrip', function ($q) use ($booking) {
+                $q->where('booking_id', $booking->id);
+            })->update(['status' => 'EXPIRED']);
+
+            foreach ($booking->bookingTrips as $bt) {
+                if ($bt->schedule) {
+                    WaitingList::notifyWaitingUsers($bt->schedule);
+                }
+            }
+        });
     }
 }

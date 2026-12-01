@@ -89,16 +89,17 @@
             $firstTrip = $activeBooking->bookingTrips->first();
             $schedule = $firstTrip?->schedule;
         @endphp
+        @if($schedule)
         <div class="bg-gradient-to-r from-blue-900 to-indigo-900 text-white rounded-2xl p-5 shadow-xl border border-blue-700/50">
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
                     <span class="bg-blue-500/30 text-blue-200 border border-blue-400/30 text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider">Perjalanan Aktif Anda</span>
                     <h3 class="text-xl font-bold mt-2">
-                        {{ $schedule->route->origin }} <i class="fa-solid fa-arrow-right text-xs mx-1 text-blue-300"></i> {{ $schedule->route->destination }}
+                        {{ $schedule->route?->origin ?? '-' }} <i class="fa-solid fa-arrow-right text-xs mx-1 text-blue-300"></i> {{ $schedule->route?->destination ?? '-' }}
                     </h3>
                     <p class="text-xs text-blue-200 mt-1">
-                        <i class="fa-regular fa-clock mr-1"></i> {{ $schedule->departure_time->format('d M Y - H:i') }} WIB | 
-                        Armada: <span class="font-semibold text-white">{{ $schedule->vehicle->name }}</span>
+                        <i class="fa-regular fa-clock mr-1"></i> {{ $schedule->departure_time?->format('d M Y - H:i') ?? '-' }} WIB | 
+                        Armada: <span class="font-semibold text-white">{{ $schedule->vehicle?->name ?? 'Armada' }}</span>
                     </p>
                 </div>
                 <div class="flex items-center space-x-3 w-full md:w-auto">
@@ -111,6 +112,7 @@
                 </div>
             </div>
         </div>
+        @endif
     @endif
 
     <!-- Upcoming Schedules List -->

@@ -5,6 +5,18 @@ const Pengguna = require('../models/penggunaModel');
 const Pemesanan = require('../models/pemesananModel');
 const { errorHttp } = require('../middlewares/errorHandler');
 
+async function cekBentrokJadwal(field, id, waktuBerangkat, waktuTiba, ignoreId = null) {
+  if (!id) return false;
+  const query = {
+    [field]: id,
+    status: { $ne: 'DIBATALKAN' },
+    waktuBerangkat: { $lt: waktuTiba },
+    waktuTiba: { $gt: waktuBerangkat },
+  };
+  if (ignoreId) query._id = { $ne: ignoreId };
+  return Boolean(await Jadwal.findOne(query).select('_id'));
+}
+
 exports.getAllJadwal = async (req, res) => {
   const filter = {};
   if (req.query.status) filter.status = req.query.status.toUpperCase();
@@ -144,6 +156,14 @@ exports.tambahJadwal = async (req, res) => {
     tTiba = new Date(tBerangkat.getTime() + (cekRute.durasiMenit || 300) * 60000);
   }
 
+  if (sopir && (await cekBentrokJadwal('sopir', sopir, tBerangkat, tTiba))) {
+    throw errorHttp(409, 'Sopir sudah memiliki jadwal bentrok pada rentang waktu tersebut');
+  }
+
+  if (await cekBentrokJadwal('kendaraan', kendaraan, tBerangkat, tTiba)) {
+    throw errorHttp(409, 'Kendaraan sedang digunakan pada jadwal lain di rentang waktu tersebut');
+  }
+
   const jadwalBaru = await Jadwal.create({
     rute,
     kendaraan,
@@ -195,6 +215,15 @@ exports.ubahJadwal = async (req, res) => {
   if (harga !== undefined) jadwal.harga = Number(harga);
   if (status) jadwal.status = status.toUpperCase();
 
+  if (jadwal.status !== 'DIBATALKAN') {
+    if (jadwal.sopir && (await cekBentrokJadwal('sopir', jadwal.sopir, jadwal.waktuBerangkat, jadwal.waktuTiba, jadwal._id))) {
+      throw errorHttp(409, 'Sopir sudah memiliki jadwal bentrok pada rentang waktu tersebut');
+    }
+    if (await cekBentrokJadwal('kendaraan', jadwal.kendaraan, jadwal.waktuBerangkat, jadwal.waktuTiba, jadwal._id)) {
+      throw errorHttp(409, 'Kendaraan sedang digunakan pada jadwal lain di rentang waktu tersebut');
+    }
+  }
+
   await jadwal.save();
 
   const hasil = await Jadwal.findById(jadwal._id)
@@ -236,6 +265,14 @@ exports.updateStatusJadwal = async (req, res) => {
 };
 
 exports.hapusJadwal = async (req, res) => {
+  const adaPemesanan = await Pemesanan.exists({
+    $or: [{ jadwal: req.params.id }, { jadwalPulang: req.params.id }],
+    status: { $in: ['MENUNGGU', 'LUNAS'] },
+  });
+  if (adaPemesanan) {
+    throw errorHttp(409, 'Jadwal tidak dapat dihapus karena masih memiliki pemesanan aktif');
+  }
+
   const jadwal = await Jadwal.findByIdAndDelete(req.params.id);
   if (!jadwal) throw errorHttp(404, 'Data jadwal tidak ditemukan');
 

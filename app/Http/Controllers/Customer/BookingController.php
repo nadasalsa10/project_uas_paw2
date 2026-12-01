@@ -143,21 +143,60 @@ class BookingController extends Controller
     {
         $validated = $request->validate([
             'outbound_schedule_id' => ['required', 'exists:schedules,id'],
-            'return_schedule_id' => ['nullable', 'exists:schedules,id'],
+            'return_schedule_id' => ['nullable', 'required_if:trip_type,ROUND_TRIP', 'exists:schedules,id'],
             'trip_type' => ['required', 'in:ONE_WAY,ROUND_TRIP'],
-            'passengers' => ['required', 'array'],
+            'passengers' => ['required', 'array', 'min:1', 'max:6'],
             'passengers.*.name' => ['required', 'string', 'max:255'],
             'passengers.*.phone' => ['nullable', 'string', 'max:20'],
             'passengers.*.id_number' => ['nullable', 'string', 'max:30'],
-            'outbound_seats' => ['required', 'array'],
-            'return_seats' => ['nullable', 'array'],
+            'outbound_seats' => ['required', 'array', 'min:1'],
+            'outbound_seats.*' => ['integer', 'distinct', 'exists:vehicle_seats,id'],
+            'return_seats' => ['nullable', 'required_if:trip_type,ROUND_TRIP', 'array'],
+            'return_seats.*' => ['integer', 'distinct', 'exists:vehicle_seats,id'],
             'payment_method' => ['required', 'in:BANK_TRANSFER,VIRTUAL_ACCOUNT,QRIS,E_WALLET'],
         ]);
 
         $outboundSchedule = Schedule::findOrFail($validated['outbound_schedule_id']);
-        $returnSchedule = ! empty($validated['return_schedule_id']) ? Schedule::findOrFail($validated['return_schedule_id']) : null;
+        $isRoundTrip = $validated['trip_type'] === 'ROUND_TRIP' && ! empty($validated['return_schedule_id']);
+        $returnSchedule = $isRoundTrip ? Schedule::findOrFail($validated['return_schedule_id']) : null;
 
         $passengerCount = count($validated['passengers']);
+        if (count(array_unique($validated['outbound_seats'])) !== $passengerCount) {
+            return redirect()->route('customer.home')->with('error', 'Jumlah kursi keberangkatan harus sesuai jumlah penumpang dan tidak boleh duplikat.');
+        }
+
+        if ($outboundSchedule->status !== 'WAITING' || $outboundSchedule->departure_time->isPast()) {
+            return redirect()->route('customer.home')->with('error', 'Jadwal keberangkatan sudah tidak tersedia untuk pemesanan.');
+        }
+
+        $validOutboundSeatsCount = VehicleSeat::where('vehicle_id', $outboundSchedule->vehicle_id)
+            ->whereIn('id', $validated['outbound_seats'])
+            ->where('is_active', true)
+            ->count();
+        if ($validOutboundSeatsCount !== $passengerCount) {
+            return redirect()->route('customer.home')->with('error', 'Kursi keberangkatan yang dipilih tidak valid untuk armada jadwal ini.');
+        }
+
+        if ($returnSchedule) {
+            if ($returnSchedule->id === $outboundSchedule->id) {
+                return redirect()->route('customer.home')->with('error', 'Jadwal kepulangan tidak boleh sama dengan jadwal keberangkatan.');
+            }
+            if ($returnSchedule->status !== 'WAITING' || $returnSchedule->departure_time->lt($outboundSchedule->departure_time)) {
+                return redirect()->route('customer.home')->with('error', 'Jadwal kepulangan tidak valid atau waktunya mendahului jadwal keberangkatan.');
+            }
+            $returnSeats = $validated['return_seats'] ?? [];
+            if (count(array_unique($returnSeats)) !== $passengerCount) {
+                return redirect()->route('customer.home')->with('error', 'Jumlah kursi kepulangan harus sesuai jumlah penumpang.');
+            }
+            $validReturnSeatsCount = VehicleSeat::where('vehicle_id', $returnSchedule->vehicle_id)
+                ->whereIn('id', $returnSeats)
+                ->where('is_active', true)
+                ->count();
+            if ($validReturnSeatsCount !== $passengerCount) {
+                return redirect()->route('customer.home')->with('error', 'Kursi kepulangan yang dipilih tidak valid untuk armada jadwal kepulangan.');
+            }
+        }
+
         $grandTotal = ($outboundSchedule->price * $passengerCount) + ($returnSchedule ? ($returnSchedule->price * $passengerCount) : 0);
 
         // Database Concurrency Transaction with Atomic Lock Verification

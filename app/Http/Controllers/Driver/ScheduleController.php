@@ -14,6 +14,9 @@ class ScheduleController extends Controller
     public function index()
     {
         $driver = Auth::user()->driver;
+        if (! $driver) {
+            abort(403, 'Akun Anda belum terdaftar sebagai driver.');
+        }
 
         $schedules = Schedule::where('driver_id', $driver->id)
             ->with(['route', 'vehicle', 'tickets'])
@@ -27,7 +30,7 @@ class ScheduleController extends Controller
     {
         $driver = Auth::user()->driver;
 
-        if ($schedule->driver_id !== $driver->id) {
+        if (! $driver || $schedule->driver_id !== $driver->id) {
             abort(403, 'Anda tidak ditugaskan untuk perjalanan ini.');
         }
 
@@ -93,6 +96,9 @@ class ScheduleController extends Controller
     public function reports(Request $request)
     {
         $driver = Auth::user()->driver;
+        if (! $driver) {
+            abort(403, 'Akun Anda belum terdaftar sebagai driver.');
+        }
 
         $query = Ticket::whereHas('schedule', function ($q) use ($driver) {
             $q->where('driver_id', $driver->id);
@@ -105,14 +111,22 @@ class ScheduleController extends Controller
             'booking.payment',
         ]);
 
+        $activeTripStatuses = ['WAITING', 'BOARDING', 'IN_TRANSIT', 'ARRIVED'];
+
         if ($request->filled('status')) {
             if ($request->status === 'checked_in') {
-                $query->where('is_checked_in', true);
+                $query->where('is_checked_in', true)
+                    ->whereHas('schedule', function ($q) use ($activeTripStatuses) {
+                        $q->whereIn('status', $activeTripStatuses);
+                    });
             } elseif ($request->status === 'pending') {
-                $query->where('is_checked_in', false);
+                $query->where('is_checked_in', false)
+                    ->whereHas('schedule', function ($q) use ($activeTripStatuses) {
+                        $q->whereIn('status', $activeTripStatuses);
+                    });
             } elseif ($request->status === 'trip_active') {
-                $query->whereHas('schedule', function ($q) {
-                    $q->whereIn('status', ['WAITING', 'BOARDING', 'IN_TRANSIT', 'ARRIVED']);
+                $query->whereHas('schedule', function ($q) use ($activeTripStatuses) {
+                    $q->whereIn('status', $activeTripStatuses);
                 });
             } elseif ($request->status === 'trip_completed') {
                 $query->whereHas('schedule', function ($q) {
@@ -129,16 +143,17 @@ class ScheduleController extends Controller
 
         $tickets = $query->orderBy('created_at', 'desc')->get();
 
-        // Calculate summary metrics
+        // Calculate summary metrics (active boarding counts exclude completed/cancelled trips)
         $allTickets = Ticket::whereHas('schedule', fn ($q) => $q->where('driver_id', $driver->id))->with('schedule')->get();
         $totalTicketsCount = $allTickets->count();
-        $checkedInCount = $allTickets->where('is_checked_in', true)->count();
-        $pendingCount = $allTickets->where('is_checked_in', false)->count();
-        $tripActiveCount = $allTickets->filter(fn ($t) => in_array($t->schedule?->status, ['WAITING', 'BOARDING', 'IN_TRANSIT', 'ARRIVED']))->count();
+        $activeTickets = $allTickets->filter(fn ($t) => in_array($t->schedule?->status, $activeTripStatuses, true));
+        $checkedInCount = $activeTickets->where('is_checked_in', true)->count();
+        $pendingCount = $activeTickets->where('is_checked_in', false)->count();
+        $tripActiveCount = $activeTickets->count();
         $tripCompletedCount = $allTickets->filter(fn ($t) => $t->schedule?->status === 'COMPLETED')->count();
 
         $schedulesCount = Schedule::where('driver_id', $driver->id)->count();
-        $activeSchedulesCount = Schedule::where('driver_id', $driver->id)->whereIn('status', ['WAITING', 'BOARDING', 'IN_TRANSIT', 'ARRIVED'])->count();
+        $activeSchedulesCount = Schedule::where('driver_id', $driver->id)->whereIn('status', $activeTripStatuses)->count();
         $completedSchedulesCount = Schedule::where('driver_id', $driver->id)->where('status', 'COMPLETED')->count();
 
         return view('driver.reports', compact(

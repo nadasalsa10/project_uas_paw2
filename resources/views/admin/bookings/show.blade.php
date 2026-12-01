@@ -17,7 +17,7 @@
             @csrf
             @method('PUT')
             <select name="status" class="bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-xs font-bold text-gray-800">
-                @foreach(['PENDING_PAYMENT', 'PAYMENT_PROCESSING', 'PAID', 'CONFIRMED', 'WAITING_DEPARTURE', 'BOARDING', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED', 'EXPIRED'] as $st)
+                @foreach(\App\Models\Booking::STATUSES as $st)
                     <option value="{{ $st }}" {{ $booking->status === $st ? 'selected' : '' }}>{{ $st }}</option>
                 @endforeach
             </select>

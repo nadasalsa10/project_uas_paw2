@@ -30,6 +30,42 @@
     .lenis.lenis-smooth { scroll-behavior: auto !important; }
     .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
     .lenis.lenis-stopped { overflow: hidden; }
+    @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      body.printing-eticket {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body.printing-eticket > header,
+      body.printing-eticket > #toastBox,
+      body.printing-eticket > main,
+      body.printing-eticket > footer {
+        display: none !important;
+      }
+      body.printing-eticket #modalOverlay {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+      }
+      body.printing-eticket #modalCard {
+        max-width: 680px !important;
+        width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: 1.5px solid #1e293b !important;
+        border-radius: 12px !important;
+      }
+      body.printing-eticket .print-hidden {
+        display: none !important;
+      }
+    }
   </style>
 </head>
 <body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">

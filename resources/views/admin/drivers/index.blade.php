@@ -29,9 +29,9 @@
             <tbody class="divide-y divide-gray-100 text-gray-700">
                 @forelse($drivers as $d)
                     <tr class="hover:bg-gray-50/80 transition">
-                        <td class="p-4 font-bold text-gray-900 text-sm">{{ $d->user->name }}</td>
-                        <td class="p-4 text-gray-600">{{ $d->user->email }}</td>
-                        <td class="p-4 font-mono">{{ $d->user->phone }}</td>
+                        <td class="p-4 font-bold text-gray-900 text-sm">{{ $d->user?->name ?? '-' }}</td>
+                        <td class="p-4 text-gray-600">{{ $d->user?->email ?? '-' }}</td>
+                        <td class="p-4 font-mono">{{ $d->user?->phone ?? '-' }}</td>
                         <td class="p-4 font-mono font-bold text-blue-900">{{ $d->license_number }}</td>
                         <td class="p-4">
                             @if($d->status === 'ACTIVE')

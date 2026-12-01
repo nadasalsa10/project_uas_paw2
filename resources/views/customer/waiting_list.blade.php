@@ -33,16 +33,16 @@
                     <div>
                         <div class="flex items-center space-x-2">
                             <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-md">
-                                {{ $sch->route->origin }} <i class="fa-solid fa-arrow-right text-[10px] mx-1"></i> {{ $sch->route->destination }}
+                                {{ $sch?->route?->origin ?? '-' }} <i class="fa-solid fa-arrow-right text-[10px] mx-1"></i> {{ $sch?->route?->destination ?? '-' }}
                             </span>
-                            @if($sch->is_extra)
+                            @if($sch?->is_extra)
                                 <span class="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-2 py-0.5 rounded border border-amber-300">
                                     <i class="fa-solid fa-star mr-0.5"></i> EXTRA MUDIK
                                 </span>
                             @endif
                         </div>
                         <h3 class="font-bold text-gray-900 text-base mt-1">
-                            <i class="fa-regular fa-clock text-gray-400 mr-1"></i> {{ $sch->departure_time->format('d M Y - H:i') }} WIB
+                            <i class="fa-regular fa-clock text-gray-400 mr-1"></i> {{ $sch?->departure_time ? $sch->departure_time->format('d M Y - H:i') : '-' }} WIB
                         </h3>
                     </div>
 
@@ -55,6 +55,10 @@
                             <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 animate-pulse">
                                 <i class="fa-solid fa-bell mr-1 text-[10px]"></i> Kursi Tersedia!
                             </span>
+                        @elseif($wl->status === 'EXPIRED')
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                Kedaluwarsa
+                            </span>
                         @elseif($wl->status === 'CANCELLED')
                             <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-300">
                                 Dibatalkan
@@ -65,13 +69,13 @@
 
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs text-gray-600 gap-3">
                     <div class="space-y-1">
-                        <p><i class="fa-solid fa-bus text-gray-400 mr-1"></i> {{ $sch->vehicle->name }} (Rp {{ number_format($sch->price, 0, ',', '.') }}/kursi)</p>
+                        <p><i class="fa-solid fa-bus text-gray-400 mr-1"></i> {{ $sch?->vehicle?->name ?? 'Armada' }} (Rp {{ number_format($sch?->price ?? 0, 0, ',', '.') }}/kursi)</p>
                         <p><i class="fa-solid fa-users text-gray-400 mr-1"></i> Jumlah Penumpang Dicari: <strong class="text-gray-900 font-bold">{{ $wl->passengers_count }} Kursi</strong></p>
                         <p class="text-[11px] text-gray-400">Bergabung pada: {{ $wl->created_at->format('d M Y H:i') }}</p>
                     </div>
 
                     <div class="flex items-center space-x-2 w-full sm:w-auto">
-                        @if($wl->status === 'NOTIFIED' || $sch->available_seats_count > 0)
+                        @if(!in_array($wl->status, ['CANCELLED', 'EXPIRED']) && $sch && $sch->route && ($wl->status === 'NOTIFIED' || $sch->available_seats_count > 0))
                             <a href="{{ route('customer.search', ['origin' => $sch->route->origin, 'destination' => $sch->route->destination, 'trip_type' => 'ONE_WAY', 'departure_date' => $sch->departure_time->format('Y-m-d'), 'passengers' => $wl->passengers_count]) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-xl shadow transition">
                                 Pesan Kursi Sekarang!
                             </a>

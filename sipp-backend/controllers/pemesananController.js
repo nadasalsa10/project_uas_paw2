@@ -103,8 +103,8 @@ exports.buatPemesanan = async (req, res) => {
   const jadwal = await Jadwal.findById(jadwalId).populate('kendaraan');
   if (!jadwal) throw errorHttp(404, 'Jadwal keberangkatan tidak ditemukan');
 
-  if (['SELESAI', 'DIBATALKAN'].includes(jadwal.status)) {
-    throw errorHttp(400, 'Jadwal ini sudah tidak dapat dipesan (selesai/dibatalkan)');
+  if (['TIBA', 'SELESAI', 'DIBATALKAN'].includes(jadwal.status)) {
+    throw errorHttp(400, 'Jadwal ini sudah tidak dapat dipesan (tiba/selesai/dibatalkan)');
   }
 
   // Cek duplikasi dan validitas kursi berangkat
@@ -137,6 +137,9 @@ exports.buatPemesanan = async (req, res) => {
     }
     jadwalPulang = await Jadwal.findById(jadwalPulangId).populate('kendaraan');
     if (!jadwalPulang) throw errorHttp(404, 'Jadwal kepulangan tidak ditemukan');
+    if (['TIBA', 'SELESAI', 'DIBATALKAN'].includes(jadwalPulang.status)) {
+      throw errorHttp(400, 'Jadwal kepulangan sudah tidak dapat dipesan (tiba/selesai/dibatalkan)');
+    }
 
     const kursiPulangDiminta = penumpang.map((p) =>
       String(p.nomorKursiPulang || p.nomorKursi).trim().toUpperCase()
@@ -224,6 +227,10 @@ exports.batalkanPemesanan = async (req, res) => {
   // Penumpang hanya boleh membatalkan pesanannya sendiri
   if (req.pengguna.peran === 'penumpang' && String(pemesanan.pengguna) !== String(req.pengguna.id)) {
     throw errorHttp(403, 'Anda tidak memiliki hak untuk membatalkan pesanan ini');
+  }
+
+  if (pemesanan.status === 'DIBATALKAN') {
+    throw errorHttp(400, 'Pemesanan ini sudah dibatalkan sebelumnya');
   }
 
   pemesanan.status = 'DIBATALKAN';

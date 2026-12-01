@@ -12,4 +12,6 @@ const ruteSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+ruteSchema.index({ asal: 1, tujuan: 1 }, { unique: true });
+
 module.exports = mongoose.model('Rute', ruteSchema, 'rute');

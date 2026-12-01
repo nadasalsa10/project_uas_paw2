@@ -1,4 +1,5 @@
 const Kendaraan = require('../models/kendaraanModel');
+const Jadwal = require('../models/jadwalModel');
 const { errorHttp } = require('../middlewares/errorHandler');
 
 exports.getAllKendaraan = async (req, res) => {
@@ -92,6 +93,11 @@ exports.ubahKendaraan = async (req, res) => {
 };
 
 exports.hapusKendaraan = async (req, res) => {
+  const dipakai = await Jadwal.exists({ kendaraan: req.params.id });
+  if (dipakai) {
+    throw errorHttp(409, 'Kendaraan tidak dapat dihapus karena masih terkait dengan jadwal perjalanan');
+  }
+
   const kendaraan = await Kendaraan.findByIdAndDelete(req.params.id);
   if (!kendaraan) throw errorHttp(404, 'Data kendaraan tidak ditemukan');
 

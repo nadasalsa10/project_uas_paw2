@@ -134,6 +134,10 @@
 
                 <!-- Floating Map Controls Overlay -->
                 <div class="absolute bottom-4 right-4 z-20 flex flex-col space-y-2">
+                    <button type="button" @click="toggleMapStyle()" class="bg-white hover:bg-gray-100 text-gray-800 font-bold p-2.5 rounded-xl shadow-lg border border-gray-200 transition text-xs flex items-center space-x-1.5" title="Ganti Tampilan Peta (Jalan / Satelit)">
+                        <i class="fa-solid fa-layer-group text-emerald-600 text-sm"></i>
+                        <span class="hidden sm:inline text-[11px]" x-text="mapStyle === 'street' ? 'Mode Satelit' : 'Mode Jalan'">Mode Satelit</span>
+                    </button>
                     <button type="button" @click="centerOnVehicle()" class="bg-white hover:bg-gray-100 text-gray-800 font-bold p-2.5 rounded-xl shadow-lg border border-gray-200 transition text-xs flex items-center space-x-1.5" title="Pusatkan ke Armada">
                         <i class="fa-solid fa-crosshairs text-blue-600 text-sm"></i>
                         <span class="hidden sm:inline text-[11px]">Pusatkan Armada</span>
@@ -142,6 +146,12 @@
                         <i class="fa-solid fa-route text-indigo-600 text-sm"></i>
                         <span class="hidden sm:inline text-[11px]">Lihat Rute</span>
                     </button>
+                    <a :href="'https://www.google.com/maps/dir/?api=1&origin=' + tracking.origin.lat + ',' + tracking.origin.lng + '&destination=' + tracking.destination.lat + ',' + tracking.destination.lng"
+                       target="_blank" rel="noopener"
+                       class="bg-white hover:bg-blue-50 text-blue-700 font-bold p-2.5 rounded-xl shadow-lg border border-blue-200 transition text-xs flex items-center space-x-1.5" title="Buka di Google Maps">
+                        <i class="fa-solid fa-diamond-turn-right text-blue-600 text-sm"></i>
+                        <span class="hidden sm:inline text-[11px]">Google Maps</span>
+                    </a>
                 </div>
 
                 <!-- Live Status Floating Ribbon -->
@@ -294,11 +304,15 @@ function customerOrderLive() {
         progressPercent: @js($initialTracking['progress_percent'] ?? 0),
 
         map: null,
+        baseLayer: null,
+        mapStyle: 'street',
         vehicleMarker: null,
         routePolyline: null,
+        routeGlowPolyline: null,
         originMarker: null,
         destMarker: null,
         pollTimer: null,
+        userAdjustedMap: false,
 
         get statusBadgeClass() {
             switch(this.bookingStatus) {
@@ -339,14 +353,15 @@ function customerOrderLive() {
                 attributionControl: false
             }).setView(vehicleCoords, 10);
 
+            this.map.on('dragstart zoomstart', (e) => {
+                if (e.originalEvent) this.userAdjustedMap = true;
+            });
+
             // Add Zoom control to top-right
             L.control.zoom({ position: 'topright' }).addTo(this.map);
 
-            // Add Clean CartoDB / OSM Tile layer
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-                maxZoom: 19,
-                subdomains: 'abcd',
-            }).addTo(this.map);
+            // Free no-key basemap (Esri World Street Map + automatic OpenStreetMap fallback)
+            this.applyTileLayer('street');
 
             // Custom SVG Icons
             const createCustomIcon = (htmlContent, size = [36, 36]) => {
@@ -411,8 +426,14 @@ function customerOrderLive() {
             this.vehicleMarker = L.marker(vehicleCoords, { icon: vehicleIcon, zIndexOffset: 1000 }).addTo(this.map)
                 .bindPopup(`<strong>${this.tracking.vehicle.name} (${this.tracking.vehicle.plate})</strong><br>Driver: ${this.driverName}`);
 
-            // Fit initial map bounds
+            // Fit initial map bounds & re-invalidate after entrance layout settles
             this.fitRouteBounds();
+            setTimeout(() => {
+                if (this.map) {
+                    this.map.invalidateSize();
+                    if (!this.userAdjustedMap) this.fitRouteBounds();
+                }
+            }, 300);
 
             // Client-side high-resolution real road alignment
             this.fetchExactClientRoad(originCoords, destCoords);
@@ -421,6 +442,39 @@ function customerOrderLive() {
             window.addEventListener('resize', () => {
                 if (this.map) this.map.invalidateSize();
             });
+        },
+
+        applyTileLayer(style) {
+            if (!this.map) return;
+            if (this.baseLayer) {
+                this.map.removeLayer(this.baseLayer);
+            }
+            this.mapStyle = style;
+
+            const url = style === 'satellite'
+                ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+                : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+
+            let errorCount = 0;
+            let switchedFallback = false;
+            this.baseLayer = L.tileLayer(url, { maxZoom: 19 }).addTo(this.map);
+
+            if (style === 'street') {
+                this.baseLayer.on('tileerror', () => {
+                    errorCount++;
+                    if (errorCount >= 3 && !switchedFallback && this.map) {
+                        switchedFallback = true;
+                        this.map.removeLayer(this.baseLayer);
+                        this.baseLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            maxZoom: 19,
+                        }).addTo(this.map);
+                    }
+                });
+            }
+        },
+
+        toggleMapStyle() {
+            this.applyTileLayer(this.mapStyle === 'street' ? 'satellite' : 'street');
         },
 
         async fetchExactClientRoad(origin, dest) {
@@ -435,6 +489,9 @@ function customerOrderLive() {
                             this.routePolyline.setLatLngs(coords);
                             this.routeGlowPolyline.setLatLngs(coords);
                             this.tracking.waypoints = coords;
+                            if (!this.userAdjustedMap) {
+                                this.fitRouteBounds();
+                            }
                         }
                     }
                 }
@@ -445,7 +502,10 @@ function customerOrderLive() {
 
         fitRouteBounds() {
             if (this.map && this.routePolyline) {
-                this.map.fitBounds(this.routePolyline.getBounds(), { padding: [40, 40] });
+                const bounds = this.routePolyline.getBounds();
+                if (bounds.isValid()) {
+                    this.map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
+                }
             }
         },
 

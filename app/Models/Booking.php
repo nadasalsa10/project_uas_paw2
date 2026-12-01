@@ -12,6 +12,31 @@ class Booking extends Model
 {
     use HasFactory;
 
+    public const STATUSES = [
+        'PENDING_PAYMENT',
+        'PAYMENT_PROCESSING',
+        'PAID',
+        'CONFIRMED',
+        'WAITING_DEPARTURE',
+        'BOARDING',
+        'IN_TRANSIT',
+        'ARRIVED',
+        'COMPLETED',
+        'CANCELLED',
+        'EXPIRED',
+    ];
+
+    public const ACTIVE_STATUSES = [
+        'PENDING_PAYMENT',
+        'PAYMENT_PROCESSING',
+        'PAID',
+        'CONFIRMED',
+        'WAITING_DEPARTURE',
+        'BOARDING',
+        'IN_TRANSIT',
+        'ARRIVED',
+    ];
+
     protected $fillable = [
         'booking_code',
         'user_id',

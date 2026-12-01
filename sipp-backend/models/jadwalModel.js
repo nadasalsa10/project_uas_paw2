@@ -17,4 +17,15 @@ const jadwalSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+jadwalSchema.index({ sopir: 1, waktuBerangkat: 1, waktuTiba: 1 });
+jadwalSchema.index({ kendaraan: 1, waktuBerangkat: 1, waktuTiba: 1 });
+jadwalSchema.index({ rute: 1, waktuBerangkat: 1 });
+
+jadwalSchema.pre('validate', function (next) {
+  if (this.waktuBerangkat && this.waktuTiba && this.waktuTiba <= this.waktuBerangkat) {
+    return next(new Error('waktuTiba harus lebih akhir dari waktuBerangkat'));
+  }
+  next();
+});
+
 module.exports = mongoose.model('Jadwal', jadwalSchema, 'jadwal');

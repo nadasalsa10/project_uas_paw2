@@ -30,9 +30,9 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     @stack('styles')
 </head>
-<body class="bg-gray-50 text-gray-800 flex flex-col min-h-screen pb-20 md:pb-0">
+<body class="bg-gray-50 text-gray-800 flex flex-col min-h-screen pb-20 md:pb-0 print:bg-white print:pb-0 print:min-h-0">
     <!-- Navbar Top Desktop & Header -->
-    <header class="bg-sipp-900 text-white shadow-md sticky top-0 z-40">
+    <header class="bg-sipp-900 text-white shadow-md sticky top-0 z-40 print:hidden">
         <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
             <a href="{{ route('customer.home') }}" class="flex items-center space-x-2">
                 <div class="bg-blue-500 text-white p-2 rounded-lg font-bold text-lg leading-none">
@@ -62,12 +62,12 @@
                     <div x-data="{ open: false }" class="relative">
                         <button @click="open = !open" class="flex items-center space-x-2 focus:outline-none">
                             @if(Auth::user()->isDriver())
-                                <div class="w-9 h-9 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-white shadow border border-emerald-400">
+                                <div class="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center font-bold text-white shadow border border-blue-400">
                                     <i class="fa-solid fa-id-card-clip text-xs"></i>
                                 </div>
                                 <div class="text-left hidden md:block">
                                     <span class="font-bold text-sm block leading-tight text-white">{{ Auth::user()->name }}</span>
-                                    <span class="text-[10px] text-emerald-300 font-semibold block leading-none">🚗 Akun Driver SIPP</span>
+                                    <span class="text-[10px] text-blue-200 font-semibold block leading-none">🚗 Akun Driver SIPP</span>
                                 </div>
                             @elseif(Auth::user()->isAdmin())
                                 <div class="w-9 h-9 rounded-full bg-purple-600 flex items-center justify-center font-bold text-white shadow border border-purple-400">
@@ -90,7 +90,7 @@
                         </button>
                         <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-2 w-52 bg-white text-gray-800 rounded-lg shadow-xl py-2 z-50 border border-gray-100">
                             @if(Auth::user()->isDriver())
-                                <a href="{{ route('driver.dashboard') }}" class="block px-4 py-2 text-sm text-emerald-600 font-bold hover:bg-emerald-50"><i class="fa-solid fa-gauge mr-2"></i> Portal Driver</a>
+                                <a href="{{ route('driver.dashboard') }}" class="block px-4 py-2 text-sm text-blue-600 font-bold hover:bg-blue-50"><i class="fa-solid fa-gauge mr-2"></i> Portal Driver</a>
                                 <hr class="my-1 border-gray-100">
                             @elseif(Auth::user()->isAdmin())
                                 <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2 text-sm text-purple-600 font-bold hover:bg-purple-50"><i class="fa-solid fa-shield mr-2"></i> Portal Admin</a>
@@ -116,14 +116,14 @@
 
     @auth
         @if(Auth::user()->isDriver())
-            <div class="bg-emerald-950 border-b border-emerald-800 text-emerald-200 px-4 py-2 text-xs shadow-inner">
+            <div class="bg-blue-950 border-b border-blue-800 text-blue-100 px-4 py-2 text-xs shadow-inner print:hidden">
                 <div class="max-w-6xl mx-auto flex justify-between items-center flex-wrap gap-2">
                     <span class="flex items-center font-medium">
-                        <i class="fa-solid fa-id-card-clip text-emerald-400 mr-2 text-sm"></i>
+                        <i class="fa-solid fa-id-card-clip text-blue-300 mr-2 text-sm"></i>
                         Anda sedang login dengan <strong class="text-white mx-1">Akun Pengemudi ({{ Auth::user()->name }})</strong>.
                     </span>
                     <div class="flex items-center space-x-2">
-                        <a href="{{ route('driver.dashboard') }}" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded-lg transition shadow text-[11px]">
+                        <a href="{{ route('driver.dashboard') }}" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1 rounded-lg transition shadow text-[11px]">
                             <i class="fa-solid fa-gauge mr-1"></i> Buka Portal Driver
                         </a>
                     </div>
@@ -134,7 +134,7 @@
 
     <!-- Global Alerts -->
     @if(session('success'))
-        <div class="max-w-6xl mx-auto px-4 mt-4">
+        <div class="max-w-6xl mx-auto px-4 mt-4 print:hidden">
             <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg flex items-center shadow-sm">
                 <i class="fa-solid fa-circle-check text-emerald-500 mr-3 text-lg"></i>
                 <span class="text-sm font-medium">{{ session('success') }}</span>
@@ -142,7 +142,7 @@
         </div>
     @endif
     @if(session('error'))
-        <div class="max-w-6xl mx-auto px-4 mt-4">
+        <div class="max-w-6xl mx-auto px-4 mt-4 print:hidden">
             <div class="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-lg flex items-center shadow-sm">
                 <i class="fa-solid fa-triangle-exclamation text-rose-500 mr-3 text-lg"></i>
                 <span class="text-sm font-medium">{{ session('error') }}</span>
@@ -156,7 +156,7 @@
     </main>
 
     <!-- Footer Desktop -->
-    <footer class="bg-gray-900 text-gray-400 py-8 mt-12 border-t border-gray-800 hidden md:block">
+    <footer class="bg-gray-900 text-gray-400 py-8 mt-12 border-t border-gray-800 hidden md:block print:hidden">
         <div class="max-w-6xl mx-auto px-4 grid grid-cols-3 gap-8">
             <div>
                 <h3 class="text-white font-bold text-lg mb-2">SIPP Travel</h3>
@@ -181,7 +181,7 @@
     </footer>
 
     <!-- Mobile Bottom Navigation Bar -->
-    <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 py-2 px-4 md:hidden z-40 shadow-lg">
+    <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 py-2 px-4 md:hidden print:hidden z-40 shadow-lg">
         <div class="max-w-md mx-auto flex justify-around items-center">
             <a href="{{ route('customer.home') }}" class="flex flex-col items-center {{ request()->routeIs('customer.home') ? 'text-blue-600 font-bold' : 'text-gray-500 hover:text-blue-600' }}">
                 <i class="fa-solid fa-house text-lg"></i>

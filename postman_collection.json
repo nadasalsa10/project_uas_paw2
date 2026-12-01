@@ -1,0 +1,906 @@
+{
+  "info": {
+    "_postman_id": "sipp-laravel-backend-2026",
+    "name": "SIPP Laravel Backend (Port 8000)",
+    "description": "Koleksi request Postman untuk backend Laravel SIPP (http://localhost:8000), mencakup sinkronisasi CSRF token otomatis, validasi relasi & trigger database SQLite (anti-bentrok jadwal sopir/armada, restrict delete master data, validasi kursi armada, masa kedaluwarsa pembayaran), alur pemesanan-pembayaran customer, serta lifecycle perjalanan driver hingga ARRIVED & COMPLETED.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000", "type": "string" },
+    { "key": "csrfToken", "value": "", "type": "string" },
+    { "key": "scheduleId", "value": "1241", "type": "string" },
+    { "key": "bookingScheduleId", "value": "1244", "type": "string" },
+    { "key": "completedScheduleId", "value": "1205", "type": "string" },
+    { "key": "seatId", "value": "1", "type": "string" },
+    { "key": "bookingId", "value": "1", "type": "string" },
+    { "key": "ticketId", "value": "1", "type": "string" },
+    { "key": "qrCode", "value": "TKT-20261130-DMLIB", "type": "string" },
+    { "key": "routeId", "value": "1", "type": "string" },
+    { "key": "vehicleId", "value": "1", "type": "string" },
+    { "key": "driverId", "value": "1", "type": "string" }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const bodyText = pm.response.text();",
+          "if (bodyText) {",
+          "  const m = bodyText.match(/name=[\"']_token[\"'][^>]*?value=[\"']([^\"']+)[\"']/i) || bodyText.match(/value=[\"']([^\"']+)[\"'][^>]*?name=[\"']_token[\"']/i);",
+          "  if (m && m[1]) {",
+          "    pm.collectionVariables.set('csrfToken', m[1]);",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Health Check & Publik",
+      "item": [
+        {
+          "name": "Health Check Laravel (/up)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Laravel aktif (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/up", "host": ["{{baseUrl}}"], "path": ["up"] }
+          }
+        },
+        {
+          "name": "Beranda Publik (GET /)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Beranda berhasil dimuat (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/", "host": ["{{baseUrl}}"], "path": [""] }
+          }
+        },
+        {
+          "name": "Cari Jadwal Perjalanan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Pencarian jadwal berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/search?origin=Palembang&destination=Jambi&trip_type=ONE_WAY&departure_date=2026-12-02&passengers=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["search"],
+              "query": [
+                { "key": "origin", "value": "Palembang" },
+                { "key": "destination", "value": "Jambi" },
+                { "key": "trip_type", "value": "ONE_WAY" },
+                { "key": "departure_date", "value": "2026-12-02" },
+                { "key": "passengers", "value": "1" }
+              ]
+            },
+            "description": "Menampilkan jadwal aktif WAITING tanpa tumpang-tindih sopir/armada untuk rute Palembang -> Jambi (mis. jadwal #1240 pada 2026-12-02 06:30)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Autentikasi & Sesi CSRF",
+      "item": [
+        {
+          "name": "Ambil Halaman Login & CSRF Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Halaman login berhasil diakses (200)', function () { pm.response.to.have.status(200); });",
+                  "pm.test('CSRF token tersimpan', function () { pm.expect(pm.collectionVariables.get('csrfToken')).to.not.be.empty; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] }
+          }
+        },
+        {
+          "name": "Login Driver",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login driver berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login_identifier\": \"driverdemo@gmail.com\",\n  \"password\": \"password\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] }
+          }
+        },
+        {
+          "name": "Login Customer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login customer berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login_identifier\": \"customerdemo@gmail.com\",\n  \"password\": \"password\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] }
+          }
+        },
+        {
+          "name": "Register Akun (Customer / Driver)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Registrasi diproses tanpa server error', function () { pm.expect(pm.response.code).to.be.below(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"customer\",\n  \"name\": \"Penumpang Baru\",\n  \"email\": \"user_{{$timestamp}}_{{$randomInt}}@example.com\",\n  \"phone\": \"0812{{$randomInt}}\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/register", "host": ["{{baseUrl}}"], "path": ["register"] },
+            "description": "Registrasi publik hanya mendukung role: customer atau driver."
+          }
+        },
+        {
+          "name": "Ambil Halaman Login Admin & CSRF Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Halaman login admin berhasil diakses (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/login", "host": ["{{baseUrl}}"], "path": ["admin", "login"] }
+          }
+        },
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login admin berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admindemo@gmail.com\",\n  \"password\": \"password\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/admin/login", "host": ["{{baseUrl}}"], "path": ["admin", "login"] }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }],
+            "url": { "raw": "{{baseUrl}}/logout", "host": ["{{baseUrl}}"], "path": ["logout"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Driver Portal & Status Perjalanan",
+      "description": "Jalankan 'Ambil Halaman Login & CSRF Token' lalu 'Login Driver' sebelum mengeksekusi endpoint di folder ini.",
+      "item": [
+        {
+          "name": "Dashboard Driver",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Dashboard driver diakses (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/driver/dashboard", "host": ["{{baseUrl}}"], "path": ["driver", "dashboard"] }
+          }
+        },
+        {
+          "name": "API Live Bookings Driver (JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('API live bookings berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/driver/api/live-bookings", "host": ["{{baseUrl}}"], "path": ["driver", "api", "live-bookings"] }
+          }
+        },
+        {
+          "name": "API Live Manifest Jadwal (JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('API live manifest berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/driver/api/schedules/{{scheduleId}}/manifest", "host": ["{{baseUrl}}"], "path": ["driver", "api", "schedules", "{{scheduleId}}", "manifest"] }
+          }
+        },
+        {
+          "name": "Update Status Trip -> BOARDING",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status BOARDING berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"BOARDING\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/driver/schedules/{{scheduleId}}/status", "host": ["{{baseUrl}}"], "path": ["driver", "schedules", "{{scheduleId}}", "status"] }
+          }
+        },
+        {
+          "name": "Update Status Trip -> IN_TRANSIT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status IN_TRANSIT berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_TRANSIT\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/driver/schedules/{{scheduleId}}/status", "host": ["{{baseUrl}}"], "path": ["driver", "schedules", "{{scheduleId}}", "status"] }
+          }
+        },
+        {
+          "name": "Update Status Trip -> ARRIVED (Tiba Di Tujuan)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status ARRIVED berhasil tanpa CHECK constraint error (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ARRIVED\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/driver/schedules/{{scheduleId}}/status", "host": ["{{baseUrl}}"], "path": ["driver", "schedules", "{{scheduleId}}", "status"] },
+            "description": "Menyinkronkan status jadwal dan seluruh booking terkait menjadi ARRIVED secara atomik dalam DB::transaction."
+          }
+        },
+        {
+          "name": "Update Status Trip -> COMPLETED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status COMPLETED berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/driver/schedules/{{scheduleId}}/status", "host": ["{{baseUrl}}"], "path": ["driver", "schedules", "{{scheduleId}}", "status"] }
+          }
+        },
+        {
+          "name": "Kirim Lokasi GPS Armada (JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Update lokasi GPS berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": -2.976073,\n  \"longitude\": 104.775431,\n  \"speed\": 65\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/driver/schedules/{{scheduleId}}/location", "host": ["{{baseUrl}}"], "path": ["driver", "schedules", "{{scheduleId}}", "location"] }
+          }
+        },
+        {
+          "name": "Validasi QR Tiket (JSON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{qrCode}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/driver/scan/validate", "host": ["{{baseUrl}}"], "path": ["driver", "scan", "validate"] },
+            "description": "Isi variable qrCode dengan qr_code_hash atau ticket_code (contoh: TKT-20261130-DMLIB)."
+          }
+        },
+        {
+          "name": "Check-In Penumpang (JSON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/driver/checkin/{{ticketId}}", "host": ["{{baseUrl}}"], "path": ["driver", "checkin", "{{ticketId}}"] }
+          }
+        },
+        {
+          "name": "Laporan Pemesanan Driver (Filter Status)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Laporan driver diakses (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/driver/reports?status=trip_completed",
+              "host": ["{{baseUrl}}"],
+              "path": ["driver", "reports"],
+              "query": [{ "key": "status", "value": "trip_completed" }]
+            },
+            "description": "Parameter status: kosong (semua), checked_in (Sudah Naik - hanya trip aktif), pending (Belum Naik - hanya trip aktif), trip_active (Belum Selesai Trip), trip_completed (Sudah Selesai Trip)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Customer Portal, Pemesanan & Live Tracking",
+      "description": "Jalankan 'Ambil Halaman Login & CSRF Token' lalu 'Login Customer' sebelum mengeksekusi endpoint di folder ini. Mendukung alur pilih kursi, buat pemesanan (dengan validasi kursi milik armada jadwal & non-double seat oleh SQLite trigger), pembayaran sebelum expires_at, tracking ARRIVED, dan waiting list.",
+      "item": [
+        {
+          "name": "Pilih Kursi Pemesanan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Halaman pilih kursi diakses (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/booking/select-seat?outbound_schedule_id={{bookingScheduleId}}&trip_type=ONE_WAY&passengers=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["booking", "select-seat"],
+              "query": [
+                { "key": "outbound_schedule_id", "value": "{{bookingScheduleId}}" },
+                { "key": "trip_type", "value": "ONE_WAY" },
+                { "key": "passengers", "value": "1" }
+              ]
+            },
+            "description": "Menampilkan kursi tersedia untuk jadwal aktif (WAITING/BOARDING)."
+          }
+        },
+        {
+          "name": "Buat Pemesanan Tiket Baru (Store Booking)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Request store booking diproses tanpa server error', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "const matchPay = pm.response.text().match(/\\/payment\\/(\\d+)\\/pay/i);",
+                  "if (matchPay && matchPay[1]) { pm.collectionVariables.set('bookingId', matchPay[1]); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outbound_schedule_id\": {{bookingScheduleId}},\n  \"trip_type\": \"ONE_WAY\",\n  \"outbound_seats\": [{{seatId}}],\n  \"passengers\": [\n    {\n      \"name\": \"Customer Demo\",\n      \"phone\": \"081234567890\",\n      \"id_number\": \"1671010101990001\"\n    }\n  ],\n  \"payment_method\": \"QRIS\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/booking/store", "host": ["{{baseUrl}}"], "path": ["booking", "store"] },
+            "description": "Validasi DB & controller: jadwal wajib berstatus WAITING/BOARDING, kursi wajib terdaftar pada vehicle_id jadwal (trigger SQLite), dan tidak boleh double-booking kursi aktif. Jika berhasil redirect ke halaman pembayaran, script otomatis menyimpan bookingId baru."
+          }
+        },
+        {
+          "name": "Halaman Pembayaran Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Halaman pembayaran diakses (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/payment/{{bookingId}}", "host": ["{{baseUrl}}"], "path": ["payment", "{{bookingId}}"] },
+            "description": "Otomatis menandai booking menjadi EXPIRED dan melepaskan kursi jika waktu expires_at telah lewat."
+          }
+        },
+        {
+          "name": "Simulasi Konfirmasi Pembayaran",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Request pembayaran diproses tanpa server error', function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }],
+            "url": { "raw": "{{baseUrl}}/payment/{{bookingId}}/pay", "host": ["{{baseUrl}}"], "path": ["payment", "{{bookingId}}", "pay"] },
+            "description": "Memverifikasi status PENDING_PAYMENT dan belum melewati expires_at sebelum menerbitkan e-ticket dalam transaksi database."
+          }
+        },
+        {
+          "name": "Daftar Pesanan Saya (Termasuk Status ARRIVED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Daftar pesanan diakses (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
+          }
+        },
+        {
+          "name": "Detail Pesanan & Peta Tracking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Detail pesanan diakses (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/orders/{{bookingId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{bookingId}}"] }
+          }
+        },
+        {
+          "name": "API Live Status Order (JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Live status order berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/orders/{{bookingId}}/live-status", "host": ["{{baseUrl}}"], "path": ["orders", "{{bookingId}}", "live-status"] }
+          }
+        },
+        {
+          "name": "Batalkan Pesanan",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }],
+            "url": { "raw": "{{baseUrl}}/orders/{{bookingId}}/cancel", "host": ["{{baseUrl}}"], "path": ["orders", "{{bookingId}}", "cancel"] },
+            "description": "Otomatis ditolak jika status booking adalah BOARDING, IN_TRANSIT, ARRIVED, COMPLETED, CANCELLED, atau EXPIRED. Melepaskan kursi dan memicu notifikasi waiting list dalam transaksi database."
+          }
+        },
+        {
+          "name": "Gabung Waiting List",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schedule_id\": {{bookingScheduleId}},\n  \"passengers_count\": 1\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/waiting-list/join", "host": ["{{baseUrl}}"], "path": ["waiting-list", "join"] },
+            "description": "Hanya menerima jadwal berstatus WAITING dan mencegah duplikasi antrean user pada jadwal yang sama."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Admin Portal, Manajemen Jadwal & Integritas DB",
+      "description": "Jalankan 'Ambil Halaman Login Admin & CSRF Token' lalu 'Login Admin' sebelum mengeksekusi endpoint di folder ini.",
+      "item": [
+        {
+          "name": "Daftar Booking Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Daftar booking admin diakses (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/bookings", "host": ["{{baseUrl}}"], "path": ["admin", "bookings"] }
+          }
+        },
+        {
+          "name": "Detail Booking Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Detail booking admin diakses (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/bookings/{{bookingId}}", "host": ["{{baseUrl}}"], "path": ["admin", "bookings", "{{bookingId}}"] }
+          }
+        },
+        {
+          "name": "Update Status Booking Admin (Termasuk ARRIVED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Update status booking admin berhasil (200)', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ARRIVED\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/admin/bookings/{{bookingId}}/status", "host": ["{{baseUrl}}"], "path": ["admin", "bookings", "{{bookingId}}", "status"] },
+            "description": "Status valid (Booking::STATUSES): PENDING_PAYMENT, PAYMENT_PROCESSING, PAID, CONFIRMED, WAITING_DEPARTURE, BOARDING, IN_TRANSIT, ARRIVED, COMPLETED, CANCELLED, EXPIRED."
+          }
+        },
+        {
+          "name": "Daftar Jadwal Admin",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/schedules", "host": ["{{baseUrl}}"], "path": ["admin", "schedules"] }
+          }
+        },
+        {
+          "name": "Tambah Jadwal Baru (Admin - Anti Bentrok)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"route_id\": {{routeId}},\n  \"vehicle_id\": {{vehicleId}},\n  \"driver_id\": {{driverId}},\n  \"departure_time\": \"2026-12-10 08:00:00\",\n  \"price\": 200000,\n  \"is_extra\": false\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/admin/schedules", "host": ["{{baseUrl}}"], "path": ["admin", "schedules"] },
+            "description": "Menghitung arrival_time otomatis dari durasi rute serta memvalidasi tidak ada bentrok jadwal sopir maupun armada (validasi controller + SQLite trigger)."
+          }
+        },
+        {
+          "name": "Uji Bentrok Jadwal Driver & Armada (Ditolak DB Guard)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"route_id\": {{routeId}},\n  \"vehicle_id\": {{vehicleId}},\n  \"driver_id\": {{driverId}},\n  \"departure_time\": \"2026-12-02 10:00:00\",\n  \"price\": 200000,\n  \"is_extra\": false\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/admin/schedules", "host": ["{{baseUrl}}"], "path": ["admin", "schedules"] },
+            "description": "Mengirim jadwal driver_id=1 & vehicle_id=1 pada 2026-12-02 10:00 yang bertabrakan dengan jadwal #1241 (09:00-15:00). Diharapkan ditolak validasi/422 agar sopir dan armada tidak muncul bersamaan di 2 jadwal."
+          }
+        },
+        {
+          "name": "Update Jadwal Admin (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"route_id\": 2,\n  \"vehicle_id\": {{vehicleId}},\n  \"driver_id\": {{driverId}},\n  \"departure_time\": \"2026-12-02 09:00:00\",\n  \"price\": 200000,\n  \"status\": \"WAITING\",\n  \"is_extra\": false\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/admin/schedules/{{scheduleId}}", "host": ["{{baseUrl}}"], "path": ["admin", "schedules", "{{scheduleId}}"] },
+            "description": "Memperbarui jadwal dengan pengecekan active route/vehicle/driver serta validasi anti-bentrok (mengabaikan ID jadwal sendiri)."
+          }
+        },
+        {
+          "name": "Uji Restrict Delete Jadwal Berelasi",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/admin/schedules/{{completedScheduleId}}", "host": ["{{baseUrl}}"], "path": ["admin", "schedules", "{{completedScheduleId}}"] },
+            "description": "Menjaga integritas referensial: jadwal #1205 memiliki relasi booking/tiket sehingga penghapusan ditolak secara aman."
+          }
+        },
+        {
+          "name": "Daftar Rute Admin",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/routes", "host": ["{{baseUrl}}"], "path": ["admin", "routes"] }
+          }
+        },
+        {
+          "name": "Tambah Rute Baru Admin (Anti Duplikat)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"Palembang\",\n  \"destination\": \"Sekayu\",\n  \"duration_minutes\": 180,\n  \"base_price\": 120000\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/admin/routes", "host": ["{{baseUrl}}"], "path": ["admin", "routes"] },
+            "description": "Menolak origin === destination (trigger SQLite & validasi) serta pasangan (origin, destination) duplikat (unique index)."
+          }
+        },
+        {
+          "name": "Uji Restrict Delete Rute Berelasi",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/admin/routes/{{routeId}}", "host": ["{{baseUrl}}"], "path": ["admin", "routes", "{{routeId}}"] },
+            "description": "Restrict Delete: rute #1 masih memiliki relasi jadwal perjalanan sehingga penghapusan ditolak."
+          }
+        },
+        {
+          "name": "Daftar Kendaraan Admin",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/vehicles", "host": ["{{baseUrl}}"], "path": ["admin", "vehicles"] }
+          }
+        },
+        {
+          "name": "Uji Restrict Delete Armada Berelasi",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/admin/vehicles/{{vehicleId}}", "host": ["{{baseUrl}}"], "path": ["admin", "vehicles", "{{vehicleId}}"] },
+            "description": "Restrict Delete: kendaraan #1 masih terhubung dengan jadwal perjalanan."
+          }
+        },
+        {
+          "name": "Daftar Driver Admin",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/admin/drivers", "host": ["{{baseUrl}}"], "path": ["admin", "drivers"] }
+          }
+        },
+        {
+          "name": "Uji Restrict Delete Driver Berelasi",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-CSRF-TOKEN", "value": "{{csrfToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/admin/drivers/{{driverId}}", "host": ["{{baseUrl}}"], "path": ["admin", "drivers", "{{driverId}}"] },
+            "description": "Restrict Delete: driver #1 masih terhubung dengan jadwal perjalanan."
+          }
+        }
+      ]
+    }
+  ]
+}

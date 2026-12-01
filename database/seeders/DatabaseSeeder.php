@@ -160,62 +160,61 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // 6. Generate Multiple Varied Schedules per Day (Pagi, Siang, Sore, Malam)
+        // 6. Generate Realistic Conflict-Free Schedules Across 7 Days
+        // Ensures no driver and no vehicle is ever double-booked on overlapping times.
         $today = Carbon::today();
         $activeDrivers = Driver::where('status', 'ACTIVE')->get();
+        $routeCount = count($createdRoutes);
 
-        // Varied time templates (Pagi, Siang, Sore, Malam)
-        $baseSlots = [
-            ['hour' => 6, 'minute' => 30],
-            ['hour' => 9, 'minute' => 0],
-            ['hour' => 13, 'minute' => 30],
-            ['hour' => 16, 'minute' => 15],
-            ['hour' => 19, 'minute' => 30],
-            ['hour' => 21, 'minute' => 45],
-        ];
-
-        foreach ($createdRoutes as $routeIndex => $route) {
-            // Select 4 varied departure slots per route
-            $selectedSlotIndexes = [
-                ($routeIndex) % count($baseSlots),
-                ($routeIndex + 2) % count($baseSlots),
-                ($routeIndex + 3) % count($baseSlots),
-                ($routeIndex + 5) % count($baseSlots),
+        if ($activeDrivers->isNotEmpty() && ! empty($createdVehicles) && $routeCount > 0) {
+            $slotTemplates = [
+                ['hour' => 6, 'minute' => 30],
+                ['hour' => 9, 'minute' => 0],
+                ['hour' => 13, 'minute' => 30],
+                ['hour' => 16, 'minute' => 30],
+                ['hour' => 19, 'minute' => 30],
             ];
 
-            foreach (range(0, 14) as $dayOffset) {
+            foreach (range(0, 6) as $dayOffset) {
                 $scheduleDate = $today->copy()->addDays($dayOffset);
+                $scheduledCountForDay = 0;
 
-                foreach ($selectedSlotIndexes as $slotIdx => $slotKey) {
-                    $slot = $baseSlots[$slotKey];
+                foreach ($slotTemplates as $slotIdx => $slot) {
+                    for ($offset = 0; $offset < $routeCount; $offset++) {
+                        $routeIndex = ($dayOffset <= 1 && $slotIdx < 2 && $offset === 0)
+                            ? $slotIdx
+                            : ($dayOffset * 3 + $slotIdx * 2 + $offset) % $routeCount;
+                        $route = $createdRoutes[$routeIndex];
+                        $depTime = $scheduleDate->copy()->setHour($slot['hour'])->setMinute($slot['minute'])->setSecond(0);
+                        $arrTime = $depTime->copy()->addMinutes($route->duration_minutes);
 
-                    // Slight minute variation per route for natural realism
-                    $minuteOffset = ($routeIndex * 10) % 30;
-                    $minute = ($slot['minute'] + $minuteOffset) % 60;
-                    $hour = $slot['hour'] + (int) floor(($slot['minute'] + $minuteOffset) / 60);
+                        if (Schedule::where('route_id', $route->id)->where('departure_time', $depTime)->exists()) {
+                            continue;
+                        }
 
-                    // Rotate driver and vehicle across days and slots
-                    $driverObj = $activeDrivers->isNotEmpty()
-                        ? $activeDrivers[($routeIndex + $slotIdx + $dayOffset) % $activeDrivers->count()]
-                        : null;
-                    $vehicleObj = $createdVehicles[($routeIndex + $slotIdx + $dayOffset) % count($createdVehicles)];
+                        $driverObj = Schedule::findAvailableDriver($depTime, $arrTime, $dayOffset + $slotIdx + $offset);
+                        $vehicleObj = Schedule::findAvailableVehicle($depTime, $arrTime, $dayOffset + $slotIdx + $offset);
 
-                    $depTime = $scheduleDate->copy()->setHour($hour)->setMinute($minute)->setSecond(0);
-                    $arrTime = $depTime->copy()->addMinutes($route->duration_minutes);
+                        if (! $driverObj || ! $vehicleObj) {
+                            continue;
+                        }
 
-                    Schedule::firstOrCreate(
-                        [
+                        Schedule::create([
                             'route_id' => $route->id,
-                            'departure_time' => $depTime,
-                        ],
-                        [
                             'vehicle_id' => $vehicleObj->id,
-                            'driver_id' => $driverObj?->id,
+                            'driver_id' => $driverObj->id,
+                            'departure_time' => $depTime,
                             'arrival_time' => $arrTime,
                             'price' => $route->base_price,
                             'status' => 'WAITING',
-                        ]
-                    );
+                        ]);
+
+                        $scheduledCountForDay++;
+                        if ($scheduledCountForDay >= $activeDrivers->count() * 2) {
+                            break 2;
+                        }
+                        break;
+                    }
                 }
             }
         }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\WaitingList;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class BookingController extends Controller
 {
@@ -36,7 +37,7 @@ class BookingController extends Controller
     public function updateStatus(Request $request, Booking $booking)
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:PENDING_PAYMENT,PAYMENT_PROCESSING,PAID,CONFIRMED,WAITING_DEPARTURE,BOARDING,IN_TRANSIT,COMPLETED,CANCELLED,EXPIRED'],
+            'status' => ['required', Rule::in(Booking::STATUSES)],
         ]);
 
         $booking->update(['status' => $validated['status']]);

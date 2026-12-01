@@ -19,7 +19,7 @@ class OrderController extends Controller
         $user = Auth::user();
 
         $activeBookings = Booking::where('user_id', $user->id)
-            ->whereIn('status', ['PENDING_PAYMENT', 'PAYMENT_PROCESSING', 'PAID', 'CONFIRMED', 'WAITING_DEPARTURE', 'BOARDING', 'IN_TRANSIT'])
+            ->whereIn('status', Booking::ACTIVE_STATUSES)
             ->with(['bookingTrips.schedule.route', 'tickets'])
             ->orderBy('created_at', 'desc')
             ->get();
@@ -69,7 +69,7 @@ class OrderController extends Controller
             abort(403);
         }
 
-        if (in_array($booking->status, ['COMPLETED', 'CANCELLED', 'IN_TRANSIT', 'BOARDING'])) {
+        if (in_array($booking->status, ['ARRIVED', 'COMPLETED', 'CANCELLED', 'EXPIRED', 'IN_TRANSIT', 'BOARDING'])) {
             return back()->with('error', 'Pesanan ini tidak dapat dibatalkan.');
         }
 

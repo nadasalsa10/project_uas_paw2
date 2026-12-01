@@ -132,42 +132,71 @@ async function jalankanSeeder() {
     }
     console.log(`Data ${kendaraanTersimpan.length} kendaraan siap.`);
 
-    // 4. Seed Jadwal Keberangkatan (Hari ini + 5 hari ke depan)
-    const jamSlots = [8, 14, 20];
+    // 4. Seed Jadwal Keberangkatan Tanpa Bentrok Sopir / Kendaraan (Hari ini + 6 hari ke depan)
+    const jamSlots = [7, 14, 20];
     const hariIni = new Date();
     hariIni.setHours(0, 0, 0, 0);
 
+    const jadwalSopir = new Map();
+    const jadwalKendaraan = new Map();
+    const adaBentrok = (map, key, start, end) =>
+      (map.get(String(key)) || []).some(([s, e]) => s < end && e > start);
+    const cariTersedia = (items, map, offset, start, end) => {
+      for (let i = 0; i < items.length; i++) {
+        const kandidat = items[(i + offset) % items.length];
+        if (!adaBentrok(map, kandidat._id, start, end)) {
+          return kandidat;
+        }
+      }
+      return null;
+    };
+    const catatJadwal = (map, key, start, end) => {
+      const k = String(key);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push([start, end]);
+    };
+
+    const existingSchedules = await Jadwal.find({ status: { $ne: 'DIBATALKAN' } });
+    existingSchedules.forEach((j) => {
+      if (j.sopir) catatJadwal(jadwalSopir, j.sopir._id || j.sopir, j.waktuBerangkat, j.waktuTiba);
+      if (j.kendaraan) catatJadwal(jadwalKendaraan, j.kendaraan._id || j.kendaraan, j.waktuBerangkat, j.waktuTiba);
+    });
+
     let jumlahJadwalBaru = 0;
-    for (let offsetHari = 0; offsetHari <= 5; offsetHari++) {
-      for (let rIdx = 0; rIdx < ruteTersimpan.length; rIdx++) {
-        const rute = ruteTersimpan[rIdx];
-        const jam = jamSlots[(rIdx + offsetHari) % jamSlots.length];
+    for (let offsetHari = 0; offsetHari <= 6; offsetHari++) {
+      let harian = 0;
+      for (let slotIdx = 0; slotIdx < jamSlots.length; slotIdx++) {
+        for (let step = 0; step < ruteTersimpan.length; step++) {
+          const rute = ruteTersimpan[(offsetHari * 2 + slotIdx + step) % ruteTersimpan.length];
+          const waktuBerangkat = new Date(hariIni);
+          waktuBerangkat.setDate(hariIni.getDate() + offsetHari);
+          waktuBerangkat.setHours(jamSlots[slotIdx], 0, 0, 0);
+          const waktuTiba = new Date(waktuBerangkat.getTime() + rute.durasiMenit * 60000);
 
-        const waktuBerangkat = new Date(hariIni);
-        waktuBerangkat.setDate(hariIni.getDate() + offsetHari);
-        waktuBerangkat.setHours(jam, 0, 0, 0);
+          const sudahAda = await Jadwal.findOne({ rute: rute._id, waktuBerangkat });
+          if (sudahAda) continue;
 
-        const waktuTiba = new Date(waktuBerangkat.getTime() + rute.durasiMenit * 60000);
-        const kendaraan = kendaraanTersimpan[(rIdx + offsetHari) % kendaraanTersimpan.length];
-        const sopir = sopirTersimpan[(rIdx + offsetHari) % sopirTersimpan.length];
+          const kendaraan = cariTersedia(kendaraanTersimpan, jadwalKendaraan, offsetHari + slotIdx + step, waktuBerangkat, waktuTiba);
+          const sopir = cariTersedia(sopirTersimpan, jadwalSopir, offsetHari + slotIdx + step, waktuBerangkat, waktuTiba);
 
-        const sudahAda = await Jadwal.findOne({
-          rute: rute._id,
-          waktuBerangkat,
-        });
+          if (!kendaraan || !sopir) continue;
 
-        if (!sudahAda) {
           await Jadwal.create({
             rute: rute._id,
             kendaraan: kendaraan._id,
-            sopir: sopir ? sopir._id : null,
+            sopir: sopir._id,
             waktuBerangkat,
             waktuTiba,
             harga: rute.hargaDasar,
             status: 'MENUNGGU',
           });
+          catatJadwal(jadwalSopir, sopir._id, waktuBerangkat, waktuTiba);
+          catatJadwal(jadwalKendaraan, kendaraan._id, waktuBerangkat, waktuTiba);
           jumlahJadwalBaru++;
+          harian++;
+          if (harian >= sopirTersimpan.length * 2) break;
         }
+        if (harian >= sopirTersimpan.length * 2) break;
       }
     }
 

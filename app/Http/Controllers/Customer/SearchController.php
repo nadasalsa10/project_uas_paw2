@@ -35,7 +35,9 @@ class SearchController extends Controller
             $this->ensureSchedulesExist($outboundRoute, $departureDate);
         }
 
-        Schedule::rebalanceDriverAssignments();
+        if (Schedule::where('status', 'WAITING')->whereNull('driver_id')->where('departure_time', '>=', now())->exists()) {
+            Schedule::rebalanceDriverAssignments();
+        }
 
         // Search Outbound Schedules
         $outboundSchedules = Schedule::whereHas('route', function ($q) use ($origin, $destination) {
@@ -50,11 +52,7 @@ class SearchController extends Controller
 
         // Calculate available seats per schedule
         $outboundSchedules->each(function ($schedule) {
-            $bookedCount = BookingSeat::whereHas('bookingTrip', function ($q) use ($schedule) {
-                $q->where('schedule_id', $schedule->id);
-            })->whereIn('status', ['RESERVED', 'BOOKED'])->count();
-
-            $schedule->available_seats = max(0, $schedule->vehicle->capacity - $bookedCount);
+            $schedule->available_seats = $schedule->available_seats_count;
         });
 
         // Filter out schedules without enough seats
@@ -81,11 +79,7 @@ class SearchController extends Controller
                 ->get();
 
             $returnSchedules->each(function ($schedule) {
-                $bookedCount = BookingSeat::whereHas('bookingTrip', function ($q) use ($schedule) {
-                    $q->where('schedule_id', $schedule->id);
-                })->whereIn('status', ['RESERVED', 'BOOKED'])->count();
-
-                $schedule->available_seats = max(0, $schedule->vehicle->capacity - $bookedCount);
+                $schedule->available_seats = $schedule->available_seats_count;
             });
 
             $returnSchedules = $returnSchedules->filter(fn ($s) => $s->available_seats >= $passengersCount);
@@ -107,36 +101,43 @@ class SearchController extends Controller
             return;
         }
 
-        // Varied departure time templates per route to prevent duplicate / uniform departure times
+        $existingCount = Schedule::where('route_id', $route->id)
+            ->whereDate('departure_time', $date->toDateString())
+            ->where('departure_time', '>=', Carbon::now())
+            ->where('status', 'WAITING')
+            ->count();
+
+        if ($existingCount > 0) {
+            return;
+        }
+
         $timeTemplates = [
-            // Morning, Afternoon, Evening, Night schedules
-            ['hour' => 6, 'minute' => 30],
-            ['hour' => 9, 'minute' => 0],
+            ['hour' => 7, 'minute' => 0],
             ['hour' => 13, 'minute' => 30],
-            ['hour' => 16, 'minute' => 0],
             ['hour' => 19, 'minute' => 30],
-            ['hour' => 21, 'minute' => 45],
         ];
 
-        // Shift slots based on route ID so each route has distinct departure times
         $routeOffset = $route->id % 3;
+        $created = 0;
 
         foreach ($timeTemplates as $idx => $slot) {
-            // Apply slight variance per route
-            $minuteOffset = ($route->id * 5) % 30;
-            $minute = ($slot['minute'] + $minuteOffset) % 60;
-            $hour = $slot['hour'] + (int) floor(($slot['minute'] + $minuteOffset) / 60);
+            if ($created >= 2) {
+                break;
+            }
 
-            $depTime = $date->copy()->setHour($hour)->setMinute($minute)->setSecond(0);
+            $depTime = $date->copy()->setHour($slot['hour'])->setMinute($slot['minute'])->setSecond(0);
             if ($depTime->isPast()) {
                 continue;
             }
 
             $arrTime = $depTime->copy()->addMinutes($route->duration_minutes);
-            $driverObj = $drivers[($idx + $routeOffset) % $drivers->count()];
-            $vehicleObj = $vehicles[($idx + $routeOffset) % $vehicles->count()];
+            $driverObj = Schedule::findAvailableDriver($depTime, $arrTime, $idx + $routeOffset);
+            $vehicleObj = Schedule::findAvailableVehicle($depTime, $arrTime, $idx + $routeOffset);
 
-            // Use firstOrCreate to strictly prevent duplicate schedules
+            if (! $driverObj || ! $vehicleObj) {
+                continue;
+            }
+
             Schedule::firstOrCreate(
                 [
                     'route_id' => $route->id,
@@ -150,6 +151,8 @@ class SearchController extends Controller
                     'status' => 'WAITING',
                 ]
             );
+
+            $created++;
         }
     }
 }

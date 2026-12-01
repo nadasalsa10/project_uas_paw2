@@ -80,6 +80,10 @@ class VehicleController extends Controller
 
     public function destroy(Vehicle $vehicle)
     {
+        if ($vehicle->schedules()->exists()) {
+            return back()->with('error', 'Armada tidak dapat dihapus karena masih digunakan oleh jadwal perjalanan.');
+        }
+
         $vehicle->delete();
 
         return back()->with('success', 'Kendaraan berhasil dihapus.');

@@ -35,17 +35,17 @@
                 @forelse($schedules as $s)
                     <tr class="hover:bg-gray-50/80 transition">
                         <td class="p-4">
-                            <span class="font-bold text-blue-900 text-sm block">{{ $s->route->origin }} → {{ $s->route->destination }}</span>
+                            <span class="font-bold text-blue-900 text-sm block">{{ $s->route?->origin ?? '-' }} → {{ $s->route?->destination ?? '-' }}</span>
                             @if($s->is_extra)
                                 <span class="inline-block mt-0.5 bg-amber-100 text-amber-800 font-extrabold text-[9px] px-2 py-0.5 rounded border border-amber-300">
                                     <i class="fa-solid fa-star mr-0.5 text-[8px]"></i> EXTRA MUDIK
                                 </span>
                             @endif
                         </td>
-                        <td class="p-4 font-bold text-gray-900">{{ $s->departure_time->format('d M Y - H:i') }} WIB</td>
-                        <td class="p-4 text-gray-600">{{ $s->arrival_time->format('H:i') }} WIB</td>
-                        <td class="p-4">{{ $s->vehicle->name }} ({{ $s->vehicle->license_plate }})</td>
-                        <td class="p-4 font-semibold text-gray-800">{{ $s->driver?->user->name ?? 'TBA' }}</td>
+                        <td class="p-4 font-bold text-gray-900">{{ $s->departure_time?->format('d M Y - H:i') ?? '-' }} WIB</td>
+                        <td class="p-4 text-gray-600">{{ $s->arrival_time?->format('H:i') ?? '-' }} WIB</td>
+                        <td class="p-4">{{ $s->vehicle?->name ?? 'Armada' }} ({{ $s->vehicle?->license_plate ?? '-' }})</td>
+                        <td class="p-4 font-semibold text-gray-800">{{ $s->driver?->user?->name ?? 'TBA' }}</td>
                         <td class="p-4 font-black text-emerald-600 text-sm">Rp {{ number_format($s->price, 0, ',', '.') }}</td>
                         <td class="p-4">
                             <div class="space-y-1">

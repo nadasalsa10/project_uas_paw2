@@ -3,6 +3,15 @@
     .lenis.lenis-smooth { scroll-behavior: auto !important; }
     .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
     .lenis.lenis-stopped { overflow: hidden; }
+    @media print {
+        .gsap-word,
+        [data-motion-card],
+        [data-motion-tile] {
+            opacity: 1 !important;
+            transform: none !important;
+            transition: none !important;
+        }
+    }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
@@ -28,7 +37,9 @@
                 }
             });
 
-            let scrollRootEl = null;
+            const scrollRootEl = window.__lenisContainer
+                ? document.querySelector(window.__lenisContainer.wrapper)
+                : null;
 
             // 1. Lenis Smooth Scroll + GSAP ScrollTrigger sync
             if (window.Lenis && window.gsap && window.ScrollTrigger && !window.__lenisReady) {
@@ -40,13 +51,10 @@
                 };
 
                 if (window.__lenisContainer) {
-                    const wrapper = document.querySelector(window.__lenisContainer.wrapper);
                     const content = document.querySelector(window.__lenisContainer.content);
-                    if (wrapper && content) {
-                        scrollRootEl = wrapper;
-                        lenisOptions.wrapper = wrapper;
+                    if (scrollRootEl && content) {
+                        lenisOptions.wrapper = scrollRootEl;
                         lenisOptions.content = content;
-                        ScrollTrigger.defaults({ scroller: wrapper });
                     }
                 }
 
@@ -58,10 +66,10 @@
                 gsap.ticker.lagSmoothing(0);
             }
 
-            // 2. GSAP + ScrollTrigger: Judul muncul per kata saat di-scroll
+            // 2. GSAP + ScrollTrigger: Judul muncul per kata secara halus saat di-scroll
             if (window.gsap && window.ScrollTrigger) {
                 gsap.registerPlugin(ScrollTrigger);
-                document.querySelectorAll('main h1, main h2, main h3, body > div h1, body > div h2, header h1, .reveal-words').forEach((el) => {
+                document.querySelectorAll('main h1, main h2, body > div h1, body > div h2, header h1, .reveal-words').forEach((el) => {
                     if (el.dataset.wordsInit) return;
                     if (el.hasAttribute('x-text') || el.closest('[x-show], footer, nav, .leaflet-container, #qr-reader')) return;
                     if (!isVisibleInLayout(el)) return;
@@ -77,13 +85,10 @@
                                 if (/^\s+$/.test(part)) {
                                     fragment.appendChild(document.createTextNode(' '));
                                 } else {
-                                    const outer = document.createElement('span');
-                                    outer.className = 'inline-block overflow-hidden align-bottom';
-                                    const inner = document.createElement('span');
-                                    inner.className = 'gsap-word inline-block will-change-transform';
-                                    inner.textContent = part;
-                                    outer.appendChild(inner);
-                                    fragment.appendChild(outer);
+                                    const wordSpan = document.createElement('span');
+                                    wordSpan.className = 'gsap-word inline-block will-change-transform';
+                                    wordSpan.textContent = part;
+                                    fragment.appendChild(wordSpan);
                                 }
                             });
                         } else {
@@ -96,20 +101,24 @@
 
                     const words = el.querySelectorAll('.gsap-word');
                     if (words.length) {
+                        const triggerConfig = {
+                            trigger: el,
+                            start: 'top 95%',
+                            once: true,
+                        };
+                        if (scrollRootEl && scrollRootEl.contains(el)) {
+                            triggerConfig.scroller = scrollRootEl;
+                        }
                         gsap.fromTo(
                             words,
-                            { yPercent: 115, opacity: 0 },
+                            { y: 10, opacity: 0 },
                             {
-                                yPercent: 0,
+                                y: 0,
                                 opacity: 1,
-                                duration: 0.65,
-                                stagger: 0.055,
-                                ease: 'power3.out',
-                                scrollTrigger: {
-                                    trigger: el,
-                                    start: 'top 93%',
-                                    once: true,
-                                },
+                                duration: 0.35,
+                                stagger: 0.025,
+                                ease: 'power2.out',
+                                scrollTrigger: triggerConfig,
                             }
                         );
                     }
@@ -119,10 +128,24 @@
 
             // 3. Motion: Animasi masuk card dan hover interaktif
             if (window.Motion) {
-                const { animate, inView } = window.Motion;
+                const { animate } = window.Motion;
                 const cardCandidates = document.querySelectorAll(
                     'main div[class*="rounded-2xl"], main div[class*="rounded-3xl"], main a[class*="rounded-2xl"], body > div[class*="rounded-2xl"], body > div[class*="rounded-3xl"], .motion-card'
                 );
+
+                const rootRect = scrollRootEl
+                    ? scrollRootEl.getBoundingClientRect()
+                    : { top: 0, bottom: window.innerHeight };
+
+                const revealCard = (el, delay) => {
+                    if (el.dataset.motionRevealed) return;
+                    el.dataset.motionRevealed = '1';
+                    animate(
+                        el,
+                        { opacity: [0, 1], y: [18, 0] },
+                        { duration: 0.45, delay, easing: [0.22, 1, 0.36, 1] }
+                    );
+                };
 
                 let cardIdx = 0;
                 cardCandidates.forEach((card) => {
@@ -135,28 +158,34 @@
                     if (rect.width < 120 || rect.height < 56) return;
 
                     const hasMapOrQr = card.querySelector('#liveMap, #driverLiveMap, #qr-reader, .leaflet-container');
+                    const isTallOrTable = Boolean(card.querySelector('table')) || rect.height > 650;
                     card.dataset.motionCard = '1';
                     card.style.transitionProperty = 'color, background-color, border-color, box-shadow';
 
                     const delay = Math.min((cardIdx % 6) * 0.05, 0.25);
                     cardIdx++;
 
-                    card.style.opacity = '0';
-                    card.style.transform = 'translateY(18px)';
+                    const alreadyInView = rect.top < rootRect.bottom && rect.bottom > rootRect.top;
 
-                    inView(
-                        card,
-                        () => {
-                            animate(
-                                card,
-                                { opacity: [0, 1], y: [18, 0] },
-                                { duration: 0.45, delay, easing: [0.22, 1, 0.36, 1] }
-                            );
-                        },
-                        scrollRootEl ? { root: scrollRootEl, amount: 0.04 } : { amount: 0.04 }
-                    );
+                    if (isTallOrTable || alreadyInView || !window.IntersectionObserver) {
+                        revealCard(card, alreadyInView ? delay : 0);
+                    } else {
+                        card.style.opacity = '0';
+                        card.style.transform = 'translateY(18px)';
 
-                    if (!hasMapOrQr) {
+                        const observer = new IntersectionObserver(
+                            (entries) => {
+                                if (entries.some((entry) => entry.isIntersecting)) {
+                                    revealCard(card, delay);
+                                    observer.disconnect();
+                                }
+                            },
+                            { root: scrollRootEl || null, threshold: 0 }
+                        );
+                        observer.observe(card);
+                    }
+
+                    if (!hasMapOrQr && !isTallOrTable) {
                         card.addEventListener('mouseenter', () => {
                             animate(card, { y: -3, scale: 1.008 }, { duration: 0.2, easing: 'ease-out' });
                         });

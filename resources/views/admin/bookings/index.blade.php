@@ -22,7 +22,7 @@
                 @forelse($bookings as $b)
                     <tr class="hover:bg-gray-50/80 transition">
                         <td class="p-4 font-mono font-bold text-blue-900">{{ $b->booking_code }}</td>
-                        <td class="p-4 font-semibold text-gray-900">{{ $b->user->name }}</td>
+                        <td class="p-4 font-semibold text-gray-900">{{ $b->user?->name ?? '-' }}</td>
                         <td class="p-4"><span class="bg-gray-100 text-gray-700 px-2 py-0.5 rounded font-bold">{{ $b->trip_type }}</span></td>
                         <td class="p-4 font-black text-emerald-600 text-sm">Rp {{ number_format($b->total_amount, 0, ',', '.') }}</td>
                         <td class="p-4">

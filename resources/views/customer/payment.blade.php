@@ -17,9 +17,20 @@
             <p class="text-xs text-rose-600 mt-1">Sesi pemesanan Anda telah kedaluwarsa. Kursi yang direservasi telah dilepaskan kembali.</p>
             <a href="{{ route('customer.home') }}" class="inline-block mt-4 bg-rose-600 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow">Pesan Ulang Travel</a>
         </div>
+    @elseif($booking->status !== 'PENDING_PAYMENT')
+        <div class="bg-blue-50 border border-blue-200 text-blue-900 p-6 rounded-2xl text-center">
+            <i class="fa-solid fa-circle-check text-4xl text-blue-600 mb-3 block"></i>
+            <h2 class="text-lg font-bold">Status Pemesanan: {{ $booking->status }}</h2>
+            <p class="text-xs text-blue-700 mt-1">Pemesanan ini tidak lagi menunggu pembayaran.</p>
+            <a href="{{ route('customer.orders.show', $booking->id) }}" class="inline-block mt-4 bg-blue-600 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow">Lihat Detail Pesanan</a>
+        </div>
     @else
+        @php
+            $paymentMethod = $booking->payment?->payment_method ?? 'BANK_TRANSFER';
+            $paymentCode = $booking->payment?->payment_code ?? $booking->booking_code;
+        @endphp
         <div x-data="{
-            expiresAt: new Date('{{ $booking->expires_at->toIso8601String() }}').getTime(),
+            expiresAt: new Date('{{ ($booking->expires_at ?? now()->addMinutes(15))->toIso8601String() }}').getTime(),
             timeLeft: '',
             updateTimer() {
                 const now = new Date().getTime();
@@ -52,12 +63,12 @@
                 <h2 class="text-base font-bold text-gray-900 mb-4 pb-2 border-b border-gray-100 flex justify-between items-center">
                     <span>Instruksi Pembayaran</span>
                     <span class="text-xs bg-blue-100 text-blue-800 border border-blue-200 px-3 py-1 rounded-full font-bold">
-                        {{ $booking->payment->payment_method }}
+                        {{ $paymentMethod }}
                     </span>
                 </h2>
 
                 <!-- 1. QRIS Payment Interface -->
-                @if($booking->payment->payment_method === 'QRIS')
+                @if($paymentMethod === 'QRIS')
                     <div class="bg-gray-50 rounded-2xl border-2 border-rose-500/30 p-6 text-center mb-6 shadow-inner flex flex-col items-center">
                         <!-- QRIS Header Logo Badge -->
                         <div class="flex items-center space-x-2 mb-3 bg-white px-4 py-1.5 rounded-full border border-gray-200 shadow-sm">
@@ -79,19 +90,19 @@
                     </div>
 
                 <!-- 2. Virtual Account Payment Interface -->
-                @elseif($booking->payment->payment_method === 'VIRTUAL_ACCOUNT')
+                @elseif($paymentMethod === 'VIRTUAL_ACCOUNT')
                     <div class="bg-blue-50/70 rounded-2xl border border-blue-200 p-6 text-center mb-6">
                         <span class="text-xs text-blue-800 font-bold block mb-1">Nomor Virtual Account Simulasi</span>
-                        <span class="text-2xl font-black text-blue-900 font-mono tracking-widest block select-all">{{ $booking->payment->payment_code }}</span>
+                        <span class="text-2xl font-black text-blue-900 font-mono tracking-widest block select-all">{{ $paymentCode }}</span>
                         <span class="text-[11px] text-blue-700 mt-1 block">Atas Nama: <strong>PT SIPP TRAVEL INDONESIA</strong></span>
                         <p class="text-xs text-gray-500 mt-3">Dapat dibayar via ATM / M-Banking BCA, Mandiri, BNI, BRI, Permata.</p>
                     </div>
 
                 <!-- 3. Bank Transfer Payment Interface -->
-                @elseif($booking->payment->payment_method === 'BANK_TRANSFER')
+                @elseif($paymentMethod === 'BANK_TRANSFER')
                     <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6 text-center mb-6">
                         <span class="text-xs text-gray-500 block mb-1">Nomor Rekening Bank Transfer</span>
-                        <span class="text-2xl font-black text-gray-900 font-mono tracking-widest block select-all">{{ $booking->payment->payment_code }}</span>
+                        <span class="text-2xl font-black text-gray-900 font-mono tracking-widest block select-all">{{ $paymentCode }}</span>
                         <span class="text-xs text-gray-700 font-bold block mt-1">Bank BCA - 8830-123-999</span>
                         <span class="text-[11px] text-gray-500 mt-0.5 block">Atas Nama: <strong>PT SIPP TRAVEL INDONESIA</strong></span>
                     </div>
@@ -100,7 +111,7 @@
                 @else
                     <div class="bg-indigo-50/70 rounded-2xl border border-indigo-200 p-6 text-center mb-6">
                         <span class="text-xs text-indigo-800 font-bold block mb-1">Kode Pembayaran E-Wallet</span>
-                        <span class="text-2xl font-black text-indigo-900 font-mono tracking-widest block select-all">{{ $booking->payment->payment_code }}</span>
+                        <span class="text-2xl font-black text-indigo-900 font-mono tracking-widest block select-all">{{ $paymentCode }}</span>
                         <span class="text-[11px] text-indigo-700 mt-1 block">Mendukung: <strong>DANA, OVO, GoPay, LinkAja, ShopeePay</strong></span>
                     </div>
                 @endif

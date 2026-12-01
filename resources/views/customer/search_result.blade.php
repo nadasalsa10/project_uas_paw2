@@ -73,15 +73,12 @@
                             <div class="font-black text-xl text-emerald-600">Rp {{ number_format($sch->price, 0, ',', '.') }}<span class="text-xs text-gray-400 font-normal"> /org</span></div>
                             
                             @if($isFull)
-                                <form action="{{ route('customer.waiting_list.join') }}" method="POST" class="mt-1">
-                                    @csrf
-                                    <input type="hidden" name="schedule_id" value="{{ $sch->id }}">
-                                    <input type="hidden" name="passengers_count" value="{{ $searchParams['passengers'] }}">
-                                    <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl shadow transition flex items-center space-x-1">
-                                        <i class="fa-solid fa-clipboard-list text-[11px]"></i>
-                                        <span>Gabung Waiting List</span>
-                                    </button>
-                                </form>
+                                <button type="button"
+                                        onclick="document.getElementById('wlScheduleId').value='{{ $sch->id }}'; document.getElementById('waitingListJoinForm').submit();"
+                                        class="mt-1 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl shadow transition flex items-center space-x-1">
+                                    <i class="fa-solid fa-clipboard-list text-[11px]"></i>
+                                    <span>Gabung Waiting List</span>
+                                </button>
                             @else
                                 <span class="text-xs font-bold text-blue-600 group-hover:underline">Pilih Jadwal <i class="fa-solid fa-circle-check ml-1"></i></span>
                             @endif
@@ -146,15 +143,12 @@
                                 <div class="font-black text-xl text-emerald-600">Rp {{ number_format($sch->price, 0, ',', '.') }}<span class="text-xs text-gray-400 font-normal"> /org</span></div>
                                 
                                 @if($isFull)
-                                    <form action="{{ route('customer.waiting_list.join') }}" method="POST" class="mt-1">
-                                        @csrf
-                                        <input type="hidden" name="schedule_id" value="{{ $sch->id }}">
-                                        <input type="hidden" name="passengers_count" value="{{ $searchParams['passengers'] }}">
-                                        <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl shadow transition flex items-center space-x-1">
-                                            <i class="fa-solid fa-clipboard-list text-[11px]"></i>
-                                            <span>Gabung Waiting List</span>
-                                        </button>
-                                    </form>
+                                    <button type="button"
+                                            onclick="document.getElementById('wlScheduleId').value='{{ $sch->id }}'; document.getElementById('waitingListJoinForm').submit();"
+                                            class="mt-1 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl shadow transition flex items-center space-x-1">
+                                        <i class="fa-solid fa-clipboard-list text-[11px]"></i>
+                                        <span>Gabung Waiting List</span>
+                                    </button>
                                 @else
                                     <span class="text-xs font-bold text-indigo-600 group-hover:underline">Pilih Jadwal <i class="fa-solid fa-circle-check ml-1"></i></span>
                                 @endif
@@ -176,6 +170,13 @@
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </button>
         @endif
+    </form>
+
+    <!-- Standalone Waiting List POST Form (outside selection GET form) -->
+    <form id="waitingListJoinForm" action="{{ route('customer.waiting_list.join') }}" method="POST" class="hidden">
+        @csrf
+        <input type="hidden" name="schedule_id" id="wlScheduleId" value="">
+        <input type="hidden" name="passengers_count" value="{{ $searchParams['passengers'] }}">
     </form>
 </div>
 @endsection

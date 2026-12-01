@@ -1,4 +1,5 @@
 const Rute = require('../models/ruteModel');
+const Jadwal = require('../models/jadwalModel');
 const { errorHttp } = require('../middlewares/errorHandler');
 
 exports.getAllRute = async (req, res) => {
@@ -30,6 +31,13 @@ exports.tambahRute = async (req, res) => {
 
   if (!asal || !tujuan || hargaDasar === undefined) {
     throw errorHttp(400, 'asal, tujuan, dan hargaDasar wajib diisi');
+  }
+  if (asal.trim().toLowerCase() === tujuan.trim().toLowerCase()) {
+    throw errorHttp(400, 'Kota asal dan kota tujuan harus berbeda');
+  }
+  const duplikat = await Rute.findOne({ asal: asal.trim(), tujuan: tujuan.trim() });
+  if (duplikat) {
+    throw errorHttp(409, 'Rute asal dan tujuan tersebut sudah terdaftar');
   }
 
   const ruteBaru = await Rute.create({
@@ -69,6 +77,11 @@ exports.ubahRute = async (req, res) => {
 };
 
 exports.hapusRute = async (req, res) => {
+  const dipakai = await Jadwal.exists({ rute: req.params.id });
+  if (dipakai) {
+    throw errorHttp(409, 'Rute tidak dapat dihapus karena masih memiliki jadwal perjalanan');
+  }
+
   const rute = await Rute.findByIdAndDelete(req.params.id);
   if (!rute) throw errorHttp(404, 'Data rute tidak ditemukan');
 

@@ -75,6 +75,10 @@ class DriverController extends Controller
 
     public function destroy(Driver $driver)
     {
+        if ($driver->schedules()->where('status', '!=', 'CANCELLED')->exists()) {
+            return back()->with('error', 'Driver tidak dapat dihapus karena masih memiliki riwayat/penugasan jadwal aktif.');
+        }
+
         DB::transaction(function () use ($driver) {
             $user = $driver->user;
             $driver->delete();

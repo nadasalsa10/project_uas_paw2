@@ -170,13 +170,19 @@ class DriverTest extends TestCase
     {
         $this->actingAs($this->driverUser);
 
-        $response = $this->post("/driver/schedules/{$this->schedule->id}/status", [
-            'status' => 'IN_TRANSIT',
-        ]);
+        foreach (['BOARDING', 'IN_TRANSIT', 'ARRIVED', 'COMPLETED'] as $status) {
+            $response = $this->post("/driver/schedules/{$this->schedule->id}/status", [
+                'status' => $status,
+            ]);
 
-        $response->assertSessionHas('success');
-        $this->schedule->refresh();
-        $this->assertEquals('IN_TRANSIT', $this->schedule->status);
+            $response->assertSessionHas('success');
+            $this->schedule->refresh();
+            $this->assertEquals($status, $this->schedule->status);
+            $this->assertDatabaseHas('bookings', [
+                'booking_code' => 'SIPP-TEST-001',
+                'status' => $status,
+            ]);
+        }
     }
 
     public function test_driver_can_view_reports_page(): void
@@ -206,6 +212,18 @@ class DriverTest extends TestCase
         $respPending = $this->get('/driver/reports?status=pending');
         $respPending->assertStatus(200);
         $respPending->assertSee('Penumpang Agus');
+
+        // Completed trips should not appear in active boarding ("Sudah Naik" / "Belum Naik") filters
+        $this->ticket->update(['is_checked_in' => true]);
+        $this->schedule->update(['status' => 'COMPLETED']);
+
+        $respCheckedCompleted = $this->get('/driver/reports?status=checked_in');
+        $respCheckedCompleted->assertStatus(200);
+        $respCheckedCompleted->assertDontSee('TKT-TEST-001');
+
+        $respTripCompleted = $this->get('/driver/reports?status=trip_completed');
+        $respTripCompleted->assertStatus(200);
+        $respTripCompleted->assertSee('TKT-TEST-001');
     }
 
     public function test_driver_can_access_live_bookings_api(): void
@@ -264,5 +282,56 @@ class DriverTest extends TestCase
         $this->assertEquals(104.775431, $this->schedule->current_longitude);
         $this->assertEquals(65, $this->schedule->current_speed);
         $this->assertNotNull($this->schedule->last_location_update);
+    }
+
+    public function test_admin_cannot_assign_driver_or_vehicle_to_overlapping_schedule(): void
+    {
+        $admin = User::create([
+            'name' => 'Admin Test',
+            'email' => 'admin_sched@test.com',
+            'password' => Hash::make('password'),
+            'role' => 'admin',
+        ]);
+
+        $otherVehicle = Vehicle::create([
+            'name' => 'Innova Venturer',
+            'license_plate' => 'BG 2222 BB',
+            'capacity' => 7,
+            'status' => 'ACTIVE',
+        ]);
+
+        $otherDriverUser = User::create([
+            'name' => 'Driver Dua',
+            'email' => 'driver2@test.com',
+            'password' => Hash::make('password'),
+            'role' => 'driver',
+        ]);
+        $otherDriver = Driver::create([
+            'user_id' => $otherDriverUser->id,
+            'license_number' => 'SIM-B1-222222',
+            'status' => 'ACTIVE',
+        ]);
+
+        $this->actingAs($admin);
+
+        // Same driver during overlapping window must fail validation
+        $driverConflictResp = $this->post('/admin/schedules', [
+            'route_id' => $this->schedule->route_id,
+            'vehicle_id' => $otherVehicle->id,
+            'driver_id' => $this->driver->id,
+            'departure_time' => $this->schedule->departure_time->copy()->addHour()->format('Y-m-d H:i:s'),
+            'price' => 200000,
+        ]);
+        $driverConflictResp->assertSessionHasErrors('driver_id');
+
+        // Same vehicle during overlapping window must fail validation
+        $vehicleConflictResp = $this->post('/admin/schedules', [
+            'route_id' => $this->schedule->route_id,
+            'vehicle_id' => $this->schedule->vehicle_id,
+            'driver_id' => $otherDriver->id,
+            'departure_time' => $this->schedule->departure_time->copy()->addHour()->format('Y-m-d H:i:s'),
+            'price' => 200000,
+        ]);
+        $vehicleConflictResp->assertSessionHasErrors('vehicle_id');
     }
 }

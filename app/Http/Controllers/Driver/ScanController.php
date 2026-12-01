@@ -39,7 +39,7 @@ class ScanController extends Controller
         }
 
         // Check if ticket schedule belongs to this driver
-        if ($ticket->schedule?->driver_id !== $driver->id) {
+        if (! $driver || $ticket->schedule?->driver_id !== $driver->id) {
             return response()->json([
                 'valid' => false,
                 'message' => 'Tiket ini bukan untuk jadwal perjalanan Anda!',
@@ -95,7 +95,7 @@ class ScanController extends Controller
     {
         $driver = Auth::user()->driver;
 
-        if ($ticket->schedule?->driver_id !== $driver->id) {
+        if (! $driver || $ticket->schedule?->driver_id !== $driver->id) {
             if ($request->expectsJson() || $request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => 'Unauthorized driver.'], 403);
             }

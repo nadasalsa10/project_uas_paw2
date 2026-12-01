@@ -53,7 +53,7 @@ function splitWordsAndAnimate() {
   if (!window.gsap || !window.ScrollTrigger) return;
   gsap.registerPlugin(ScrollTrigger);
 
-  document.querySelectorAll('#appMain h1, #appMain h2, #appMain h3').forEach((el) => {
+  document.querySelectorAll('#appMain h1, #appMain h2').forEach((el) => {
     if (el.dataset.wordsInit) return;
     el.dataset.wordsInit = '1';
 
@@ -66,13 +66,10 @@ function splitWordsAndAnimate() {
           if (/^\s+$/.test(part)) {
             fragment.appendChild(document.createTextNode(' '));
           } else {
-            const outer = document.createElement('span');
-            outer.className = 'inline-block overflow-hidden align-bottom';
-            const inner = document.createElement('span');
-            inner.className = 'gsap-word inline-block will-change-transform';
-            inner.textContent = part;
-            outer.appendChild(inner);
-            fragment.appendChild(outer);
+            const wordSpan = document.createElement('span');
+            wordSpan.className = 'gsap-word inline-block will-change-transform';
+            wordSpan.textContent = part;
+            fragment.appendChild(wordSpan);
           }
         });
       } else {
@@ -87,13 +84,13 @@ function splitWordsAndAnimate() {
     if (words.length) {
       gsap.fromTo(
         words,
-        { yPercent: 115, opacity: 0 },
+        { y: 10, opacity: 0 },
         {
-          yPercent: 0,
+          y: 0,
           opacity: 1,
-          duration: 0.65,
-          stagger: 0.055,
-          ease: 'power3.out',
+          duration: 0.35,
+          stagger: 0.025,
+          ease: 'power2.out',
           scrollTrigger: {
             trigger: el,
             start: 'top 93%',
@@ -108,7 +105,17 @@ function splitWordsAndAnimate() {
 
 function setupMotionCards() {
   if (!window.Motion) return;
-  const { animate, inView } = window.Motion;
+  const { animate } = window.Motion;
+
+  const revealCard = (el, delay) => {
+    if (el.dataset.motionRevealed) return;
+    el.dataset.motionRevealed = '1';
+    animate(
+      el,
+      { opacity: [0, 1], y: [18, 0] },
+      { duration: 0.45, delay, easing: [0.22, 1, 0.36, 1] }
+    );
+  };
 
   let idx = 0;
   document.querySelectorAll('#appMain div[class*="rounded-2xl"], #appMain form[class*="rounded-2xl"]').forEach((card) => {
@@ -117,32 +124,40 @@ function setupMotionCards() {
     const rect = card.getBoundingClientRect();
     if (rect.width < 120 || rect.height < 56) return;
 
+    const isTallOrTable = Boolean(card.querySelector('table')) || rect.height > 650;
     card.dataset.motionCard = '1';
     card.style.transitionProperty = 'color, background-color, border-color, box-shadow';
     const delay = Math.min((idx % 6) * 0.05, 0.25);
     idx++;
 
-    card.style.opacity = '0';
-    card.style.transform = 'translateY(18px)';
+    const alreadyInView = rect.top < window.innerHeight && rect.bottom > 0;
 
-    inView(
-      card,
-      () => {
-        animate(
-          card,
-          { opacity: [0, 1], y: [18, 0] },
-          { duration: 0.45, delay, easing: [0.22, 1, 0.36, 1] }
-        );
-      },
-      { amount: 0.04 }
-    );
+    if (isTallOrTable || alreadyInView || !window.IntersectionObserver) {
+      revealCard(card, alreadyInView ? delay : 0);
+    } else {
+      card.style.opacity = '0';
+      card.style.transform = 'translateY(18px)';
 
-    card.addEventListener('mouseenter', () => {
-      animate(card, { y: -3, scale: 1.008 }, { duration: 0.2, easing: 'ease-out' });
-    });
-    card.addEventListener('mouseleave', () => {
-      animate(card, { y: 0, scale: 1 }, { duration: 0.2, easing: 'ease-out' });
-    });
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            revealCard(card, delay);
+            observer.disconnect();
+          }
+        },
+        { threshold: 0 }
+      );
+      observer.observe(card);
+    }
+
+    if (!isTallOrTable) {
+      card.addEventListener('mouseenter', () => {
+        animate(card, { y: -3, scale: 1.008 }, { duration: 0.2, easing: 'ease-out' });
+      });
+      card.addEventListener('mouseleave', () => {
+        animate(card, { y: 0, scale: 1 }, { duration: 0.2, easing: 'ease-out' });
+      });
+    }
   });
 
   document.querySelectorAll('#appMain button[type="submit"], #appMain button[class*="rounded-xl"], header button[class*="rounded-lg"]').forEach((btn) => {
@@ -349,77 +364,76 @@ function keluarAkun(tampilkanPesan = true) {
 function renderLogin(tab = 'login') {
   const main = document.getElementById('appMain');
   main.innerHTML = `
-    <div class="max-w-md mx-auto my-10 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
-      <div class="bg-gradient-to-r from-blue-800 to-indigo-900 p-6 text-center text-white">
-        <h2 class="text-xl font-extrabold">Portal Akun SIPP</h2>
-        <p class="text-xs text-blue-200 mt-1">Terhubung dengan Express.js JWT Authentication</p>
-      </div>
+    <div class="bg-gradient-to-br from-sipp-900 via-blue-900 to-indigo-900 py-10 px-4 min-h-[calc(100vh-116px)] flex items-center justify-center">
+      <div class="max-w-md w-full bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden">
+        <div class="bg-gradient-to-br from-sipp-900 via-blue-900 to-indigo-900 p-6 text-center text-white">
+          <div class="w-14 h-14 bg-blue-500 rounded-2xl mx-auto flex items-center justify-center text-2xl mb-3 shadow-lg">
+            <i class="fa-solid fa-van-shuttle text-white"></i>
+          </div>
+          <h2 class="text-xl font-extrabold tracking-wider">Portal Akun SIPP</h2>
+          <p class="text-xs text-blue-200 mt-1 font-medium">Terhubung dengan Express.js JWT Authentication</p>
+        </div>
 
-      <div class="flex border-b border-gray-100 text-xs font-bold">
-        <button onclick="renderLogin('login'); initAnimations();" class="flex-1 py-3 ${tab === 'login' ? 'text-blue-700 border-b-2 border-blue-700 bg-blue-50/40' : 'text-gray-500'}">Masuk</button>
-        <button onclick="renderLogin('register'); initAnimations();" class="flex-1 py-3 ${tab === 'register' ? 'text-blue-700 border-b-2 border-blue-700 bg-blue-50/40' : 'text-gray-500'}">Daftar Baru</button>
-      </div>
+        <div class="p-6 md:p-7">
+          <div class="flex bg-gray-100 p-1 rounded-xl mb-5 text-xs">
+            <button onclick="renderLogin('login'); initAnimations();" class="flex-1 py-2 rounded-lg transition ${tab === 'login' ? 'bg-blue-600 text-white font-bold shadow' : 'text-gray-600 hover:text-gray-900 font-medium'}">Masuk</button>
+            <button onclick="renderLogin('register'); initAnimations();" class="flex-1 py-2 rounded-lg transition ${tab === 'register' ? 'bg-blue-600 text-white font-bold shadow' : 'text-gray-600 hover:text-gray-900 font-medium'}">Daftar Baru</button>
+          </div>
 
-      <div class="p-6">
-        ${
-          tab === 'login'
-            ? `
-          <form onsubmit="prosesLogin(event)" class="space-y-4">
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">Email</label>
-              <input id="loginEmail" type="email" required placeholder="email@contoh.com" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">Kata Sandi</label>
-              <input id="loginPass" type="password" required placeholder="••••••" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm">
-            </div>
-            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm transition">Masuk Sekarang</button>
-          </form>
-          <div class="mt-5 pt-4 border-t border-gray-100">
-            <p class="text-[11px] font-bold text-gray-500 uppercase mb-2">Isi Cepat Akun Demo (Seeder):</p>
-            <div class="grid grid-cols-3 gap-2 text-[11px]">
-              <button type="button" onclick="isiDemo('customerdemo@gmail.com','password123')" class="bg-blue-50 text-blue-700 font-semibold py-1.5 rounded-lg hover:bg-blue-100">Customer</button>
-              <button type="button" onclick="isiDemo('driverdemo@gmail.com','password123')" class="bg-amber-50 text-amber-700 font-semibold py-1.5 rounded-lg hover:bg-amber-100">Sopir</button>
-              <button type="button" onclick="isiDemo('admin@sipp.id','password123')" class="bg-slate-100 text-slate-800 font-semibold py-1.5 rounded-lg hover:bg-slate-200">Admin</button>
-            </div>
-          </div>`
-            : `
-          <form onsubmit="prosesRegister(event)" class="space-y-3">
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">Peran Akun</label>
-              <select id="regPeran" onchange="toggleFieldRegister()" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm">
-                <option value="penumpang">Customer / Penumpang</option>
-                <option value="sopir">Driver / Sopir</option>
-                <option value="admin">Admin</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">Nama Lengkap</label>
-              <input id="regNama" type="text" required class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">Email</label>
-              <input id="regEmail" type="email" required class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">Nomor HP / WhatsApp</label>
-              <input id="regTelp" type="text" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm">
-            </div>
-            <div id="wrapSim" class="hidden">
-              <label class="block text-xs font-bold text-gray-700 mb-1">Nomor SIM</label>
-              <input id="regSim" type="text" placeholder="SIM-A1-xxxxx" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm">
-            </div>
-            <div id="wrapKodeAdmin" class="hidden">
-              <label class="block text-xs font-bold text-gray-700 mb-1">Kode Verifikasi Admin</label>
-              <input id="regKodeAdmin" type="password" placeholder="Masukkan kode admin" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">Kata Sandi (min. 6 karakter)</label>
-              <input id="regPass" type="password" minlength="6" required class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm">
-            </div>
-            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition">Daftar Akun</button>
-          </form>`
-        }
+          ${
+            tab === 'login'
+              ? `
+            <form onsubmit="prosesLogin(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Email</label>
+                <input id="loginEmail" type="email" required placeholder="email@contoh.com" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Kata Sandi</label>
+                <input id="loginPass" type="password" required placeholder="••••••" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+              </div>
+              <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-blue-500/25 text-sm transition">Masuk Sekarang</button>
+            </form>
+            <div class="mt-5 pt-4 border-t border-gray-100">
+              <p class="text-[11px] font-bold text-gray-500 uppercase mb-2">Isi Cepat Akun Demo (Seeder):</p>
+              <div class="grid grid-cols-2 gap-2 text-[11px]">
+                <button type="button" onclick="isiDemo('customerdemo@gmail.com','password123')" class="bg-blue-50 border border-blue-200 text-blue-700 font-semibold py-2 rounded-xl hover:bg-blue-100 transition">Customer</button>
+                <button type="button" onclick="isiDemo('driverdemo@gmail.com','password123')" class="bg-blue-50 border border-blue-200 text-blue-700 font-semibold py-2 rounded-xl hover:bg-blue-100 transition">Sopir</button>
+              </div>
+            </div>`
+              : `
+            <form onsubmit="prosesRegister(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Peran Akun</label>
+                <select id="regPeran" onchange="toggleFieldRegister()" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+                  <option value="penumpang">Customer / Penumpang</option>
+                  <option value="sopir">Driver / Sopir</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Nama Lengkap</label>
+                <input id="regNama" type="text" required class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Email</label>
+                <input id="regEmail" type="email" required class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Nomor HP / WhatsApp</label>
+                <input id="regTelp" type="text" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+              </div>
+              <div id="wrapSim" class="hidden">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Nomor SIM</label>
+                <input id="regSim" type="text" placeholder="SIM-A1-xxxxx" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Kata Sandi (min. 6 karakter)</label>
+                <input id="regPass" type="password" minlength="6" required class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+              </div>
+              <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-blue-500/25 text-sm transition">Daftar Akun</button>
+            </form>`
+          }
+        </div>
       </div>
     </div>`;
 }
@@ -432,7 +446,6 @@ function isiDemo(email, pass) {
 function toggleFieldRegister() {
   const peran = document.getElementById('regPeran').value;
   document.getElementById('wrapSim').classList.toggle('hidden', peran !== 'sopir');
-  document.getElementById('wrapKodeAdmin').classList.toggle('hidden', peran !== 'admin');
 }
 
 async function prosesLogin(e) {
@@ -463,7 +476,6 @@ async function prosesRegister(e) {
       email: document.getElementById('regEmail').value,
       telepon: document.getElementById('regTelp').value,
       nomorSim: document.getElementById('regSim').value,
-      kodeAdmin: document.getElementById('regKodeAdmin').value,
       kataSandi: document.getElementById('regPass').value,
     };
     const res = await apiFetch('/api/auth/register', {
@@ -966,29 +978,83 @@ async function batalWaitingList(id) {
   }
 }
 
+function cetakEtiketModal() {
+  document.body.classList.add('printing-eticket');
+  const bersihkanPrint = () => {
+    document.body.classList.remove('printing-eticket');
+  };
+  window.addEventListener('afterprint', bersihkanPrint, { once: true });
+  setTimeout(() => {
+    window.print();
+    setTimeout(bersihkanPrint, 1000);
+  }, 50);
+}
+
 function lihatEtiket(id) {
   const p = state.pesananSaya.find((item) => item._id === id);
   if (!p) return;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(p.kodePemesanan)}`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(p.kodePemesanan)}`;
   bukaModal(`
-    <div class="text-center space-y-4">
-      <div class="flex justify-between items-center border-b border-gray-100 pb-3">
-        <span class="font-extrabold text-blue-900">E-TIKET SIPP TRAVEL</span>
-        <button onclick="tutupModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+    <div class="rounded-xl overflow-hidden border border-blue-900/20">
+      <div class="bg-blue-900 text-white px-5 py-4 flex justify-between items-start print:bg-white print:text-slate-900 print:border-b-2 print:border-slate-800">
+        <div>
+          <span class="text-[10px] uppercase tracking-wider font-bold text-blue-200 block print:text-slate-600">Official E-Tiket SIPP Travel</span>
+          <h3 class="text-lg font-black tracking-wide leading-tight mt-0.5">BOARDING PASS</h3>
+        </div>
+        <div class="flex items-start gap-3">
+          <div class="text-right">
+            <span class="text-[10px] text-blue-200 uppercase block print:text-slate-600">Kode Tiket</span>
+            <span class="font-mono font-black text-sm text-yellow-300 print:text-slate-900">${p.kodePemesanan}</span>
+          </div>
+          <button onclick="tutupModal()" class="text-blue-200 hover:text-white print-hidden" aria-label="Tutup">
+            <i class="fa-solid fa-xmark text-base"></i>
+          </button>
+        </div>
       </div>
-      <img src="${qrUrl}" alt="QR Tiket" class="mx-auto border p-2 rounded-xl bg-white">
-      <div>
-        <p class="text-[11px] text-gray-400 uppercase font-bold">Kode Tiket Check-In</p>
-        <p class="text-xl font-mono font-black text-blue-700">${p.kodePemesanan}</p>
-        <p class="text-xs mt-1 ${p.sudahCheckIn ? 'text-emerald-600 font-bold' : 'text-gray-500'}">
-          ${p.sudahCheckIn ? 'Sudah Check-In' : 'Tunjukkan kode ini ke sopir saat boarding'}
-        </p>
-      </div>
-      <div class="bg-gray-50 rounded-xl p-4 text-left text-xs space-y-1.5">
-        <p><strong>Rute:</strong> ${p.jadwal?.rute?.asal} → ${p.jadwal?.rute?.tujuan}</p>
-        <p><strong>Berangkat:</strong> ${formatWaktu(p.jadwal?.waktuBerangkat)}</p>
-        <p><strong>Armada:</strong> ${p.jadwal?.kendaraan?.nama} (${p.jadwal?.kendaraan?.platNomor})</p>
-        <p><strong>Penumpang:</strong> ${(p.penumpang || []).map((x) => `${x.nama} [${x.nomorKursi}]`).join(', ')}</p>
+
+      <div class="p-5 space-y-4 bg-white">
+        <div class="grid grid-cols-1 sm:grid-cols-12 print:grid-cols-12 gap-4 items-center">
+          <div class="sm:col-span-7 print:col-span-7 bg-gray-50 border border-gray-200 rounded-xl p-4 text-left text-xs space-y-2 print:bg-white print:border-slate-300">
+            <div>
+              <span class="text-[10px] text-gray-500 uppercase font-bold block">Rute Perjalanan</span>
+              <span class="font-black text-sm text-blue-950">${p.jadwal?.rute?.asal || '-'} &rarr; ${p.jadwal?.rute?.tujuan || '-'}</span>
+            </div>
+            <div>
+              <span class="text-[10px] text-gray-500 uppercase font-bold block">Waktu Keberangkatan</span>
+              <span class="font-bold text-gray-900">${formatWaktu(p.jadwal?.waktuBerangkat)}</span>
+            </div>
+            <div>
+              <span class="text-[10px] text-gray-500 uppercase font-bold block">Armada &amp; Plat</span>
+              <span class="font-bold text-gray-900">${p.jadwal?.kendaraan?.nama || '-'} (${p.jadwal?.kendaraan?.platNomor || '-'})</span>
+            </div>
+            <div>
+              <span class="text-[10px] text-gray-500 uppercase font-bold block">Penumpang &amp; Kursi</span>
+              <span class="font-bold text-gray-900">${(p.penumpang || []).map((x) => `${x.nama} [${x.nomorKursi}]`).join(', ')}</span>
+            </div>
+            <div>
+              <span class="text-[10px] text-gray-500 uppercase font-bold block">Status Check-In</span>
+              <span class="inline-block font-bold ${p.sudahCheckIn ? 'text-emerald-700' : 'text-amber-700'}">
+                ${p.sudahCheckIn ? 'Sudah Check-In' : 'Siap Boarding (Belum Check-In)'}
+              </span>
+            </div>
+          </div>
+
+          <div class="sm:col-span-5 print:col-span-5 bg-blue-50/50 border border-blue-200 rounded-xl p-3 text-center print:bg-white print:border-slate-400">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-900 block mb-2 print:text-slate-800">Scan Saat Boarding</span>
+            <img src="${qrUrl}" alt="QR Tiket ${p.kodePemesanan}" class="w-32 h-32 mx-auto border border-gray-200 p-1.5 rounded-lg bg-white">
+            <p class="font-mono font-black text-xs text-blue-900 mt-2 print:text-slate-900">${p.kodePemesanan}</p>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-dashed border-gray-300 flex justify-between items-center text-[11px] text-gray-500">
+          <span>Tiba minimal 30 menit sebelum keberangkatan.</span>
+          <div class="flex items-center gap-2 print-hidden">
+            <button type="button" onclick="cetakEtiketModal()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2 rounded-lg text-xs inline-flex items-center gap-1.5 shadow">
+              <i class="fa-solid fa-print"></i>
+              <span>Cetak Tiket</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>`);
 }

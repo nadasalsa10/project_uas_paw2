@@ -76,8 +76,8 @@
                     @php $firstTrip = $b->bookingTrips->first(); @endphp
                     <tr class="hover:bg-gray-50/80 transition">
                         <td class="p-4 font-mono font-bold text-blue-900">{{ $b->booking_code }}</td>
-                        <td class="p-4 font-semibold text-gray-900">{{ $b->user->name }}</td>
-                        <td class="p-4">{{ $firstTrip?->schedule->route->origin }} → {{ $firstTrip?->schedule->route->destination }}</td>
+                        <td class="p-4 font-semibold text-gray-900">{{ $b->user?->name ?? '-' }}</td>
+                        <td class="p-4">{{ $firstTrip?->schedule?->route?->origin ?? '-' }} → {{ $firstTrip?->schedule?->route?->destination ?? '-' }}</td>
                         <td class="p-4 font-bold text-emerald-600">Rp {{ number_format($b->total_amount, 0, ',', '.') }}</td>
                         <td class="p-4">
                             <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">

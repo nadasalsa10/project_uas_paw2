@@ -33,7 +33,7 @@ class DashboardController extends Controller
             ->get();
 
         $activeTrip = Schedule::where('driver_id', $driver->id)
-            ->whereIn('status', ['BOARDING', 'IN_TRANSIT'])
+            ->whereIn('status', ['BOARDING', 'IN_TRANSIT', 'ARRIVED'])
             ->with(['route', 'vehicle', 'tickets.passenger'])
             ->first();
 

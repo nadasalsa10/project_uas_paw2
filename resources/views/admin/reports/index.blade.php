@@ -48,8 +48,8 @@
                     <tr class="hover:bg-gray-50/80 transition">
                         <td class="p-4 text-gray-500">{{ $p->paid_at?->format('d M Y H:i') ?? '-' }}</td>
                         <td class="p-4 font-mono font-bold text-gray-900">{{ $p->payment_code }}</td>
-                        <td class="p-4 font-mono font-bold text-blue-900">{{ $p->booking->booking_code }}</td>
-                        <td class="p-4 font-semibold text-gray-900">{{ $p->booking->user->name }}</td>
+                        <td class="p-4 font-mono font-bold text-blue-900">{{ $p->booking?->booking_code ?? '-' }}</td>
+                        <td class="p-4 font-semibold text-gray-900">{{ $p->booking?->user?->name ?? '-' }}</td>
                         <td class="p-4 font-bold text-gray-700">{{ $p->payment_method }}</td>
                         <td class="p-4 font-black text-emerald-600 text-sm">Rp {{ number_format($p->amount, 0, ',', '.') }}</td>
                     </tr>

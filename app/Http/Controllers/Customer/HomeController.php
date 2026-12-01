@@ -29,7 +29,7 @@ class HomeController extends Controller
         $activeBooking = null;
         if (Auth::check()) {
             $activeBooking = Booking::where('user_id', Auth::id())
-                ->whereIn('status', ['PAID', 'CONFIRMED', 'WAITING_DEPARTURE', 'BOARDING', 'IN_TRANSIT'])
+                ->whereIn('status', ['PAID', 'CONFIRMED', 'WAITING_DEPARTURE', 'BOARDING', 'IN_TRANSIT', 'ARRIVED'])
                 ->with(['bookingTrips.schedule.route', 'bookingTrips.schedule.driver.user', 'bookingTrips.schedule.vehicle'])
                 ->latest()
                 ->first();
