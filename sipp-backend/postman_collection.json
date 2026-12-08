@@ -128,7 +128,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama\": \"Admin Baru\",\n  \"email\": \"admin_{{$timestamp}}_{{$randomInt}}@sipp.id\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"admin\",\n  \"telepon\": \"081234567800\",\n  \"kodeAdmin\": \"admin123\"\n}"
+              "raw": "{\n  \"nama\": \"Admin Baru\",\n  \"email\": \"admin_{{$timestamp}}_{{$randomInt}}@sipp.id\",\n  \"kataSandi\": \"password123\",\n  \"peran\": \"admin\",\n  \"telepon\": \"081234567800\",\n  \"kodeAdmin\": \"kodeadmin123\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
           }
